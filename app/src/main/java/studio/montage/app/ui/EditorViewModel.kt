@@ -48,6 +48,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var exportProgress by mutableStateOf(-1)
     var exportPath by mutableStateOf<String?>(null)
     var exportError by mutableStateOf<String?>(null)
+    var isPlaying by mutableStateOf(false); private set
 
     val player: ExoPlayer by lazy { ExoPlayer.Builder(app).build().apply { playWhenReady = false } }
     private var saveJob: Job? = null
@@ -180,8 +181,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             if (player.playbackState == Player.STATE_ENDED || player.currentMediaItemIndex >= project.main.clips.size) seek(0)
             player.play()
         }
+        isPlaying = player.isPlaying
     }
     fun syncPlayheadFromPlayer() {
+        if (isPlaying != player.isPlaying) isPlaying = player.isPlaying
         if (!player.isPlaying) return
         val i = player.currentMediaItemIndex
         val starts = project.mainStarts()

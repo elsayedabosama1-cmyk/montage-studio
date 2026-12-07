@@ -61,7 +61,7 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) 
         Preview(vm, Modifier.fillMaxWidth().height(230.dp))
         // ---- transport ----
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TopAction(if (vm.player.isPlaying) "⏸" else "▶") { vm.togglePlay() }
+            TopAction(if (vm.isPlaying) "⏸" else "▶") { vm.togglePlay() }
             Text("${timecode(vm.playheadMs)} / ${timecode(p.durationMs)}",
                 style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(start = 8.dp))
             Box(Modifier.weight(1f))
