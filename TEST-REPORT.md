@@ -52,7 +52,8 @@ package: name='studio.montage.app' versionCode='1' versionName='0.9.0'
 sdkVersion:'26'  targetSdkVersion:'34'
 Signer #1 certificate DN: CN=Montage Studio, OU=Personal, O=Montage Studio, L=Cairo, C=EG
 Signer #1 certificate SHA-256 digest: c5965f4626f96116aaf5d826e7100367a65765cb035ec068a3d7455cade68dc8
-sha256(MontageStudio-0.9.0-release.apk) = 63efc79210758b7096c4370076f7a2716a18b5214e96d74bc0c5d05ec8594d38
+size = 8,839,567 bytes (8.4 MB)
+sha256(MontageStudio-0.9.0-release.apk) = 553db8a0cbb8ef7e2b1d16c1a556fecd0dd39f6ee5bbedd91882fc50421634c4
 ```
 
 ## خطة الاختبار المقترحة على الجهاز
