@@ -75,3 +75,28 @@ class AiTest {
         assertEquals("ok", Review.run(ok, -18f, 0f).first().code)
     }
 }
+
+class FastEditTest {
+    private fun v(d: Long) = Clip(uri = "x", kind = MediaKind.VIDEO, sourceDurationMs = d)
+    @Test fun assemblesToTargetLength() {
+        val p = FastEdit.assemble(listOf(v(20_000), v(20_000), v(20_000)), Templates.byId("reels"), 9_000, emptyList(), "Hi")
+        assertEquals(9_000, p.mainDurationMs); assertEquals(3, p.main.clips.size); assertEquals(1, p.texts.size)
+    }
+    @Test fun beatsSnapBoundaries() {
+        val p = FastEdit.assemble(listOf(v(20_000), v(20_000)), Templates.byId("reels"), 8_000, listOf(3_800L), null)
+        assertEquals(3_800, p.main.clips[0].durationMs)
+        assertEquals(8_000, p.mainDurationMs)
+    }
+    @Test fun hookMovesFirstClipStart() {
+        val p = FastEdit.assemble(listOf(v(30_000)), Templates.byId("reels"), 4_000, emptyList(), null, hookStartMs = 12_000)
+        assertEquals(12_000, p.main.clips[0].inMs)
+    }
+    @Test fun emptyMediaGivesEmptyProject() { assertEquals(0, FastEdit.assemble(emptyList(), Templates.byId("ad"), 5000, emptyList(), null).main.clips.size) }
+    @Test fun captionsFollowSpeechNotSilence() {
+        val speech = CaptionAligner.speechRanges(10_000, listOf(Range(3_000, 7_000)))
+        assertEquals(listOf(Range(0, 3000), Range(7000, 10000)), speech)
+        val caps = CaptionAligner.align("one two three four five six seven eight nine ten eleven twelve", speech, 6)
+        assertEquals(2, caps.size)
+        assertTrue(caps[0].endMs <= 3_000 + 1); assertTrue(caps[1].startMs >= 7_000 - 1)
+    }
+}
