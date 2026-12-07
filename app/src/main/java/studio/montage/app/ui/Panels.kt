@@ -8,17 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,64 +28,73 @@ import androidx.compose.ui.unit.dp
 import studio.montage.app.ai.ColorPresets
 import studio.montage.app.ai.Finding
 import studio.montage.app.ai.Severity
-import studio.montage.app.media.ExportOptions
 import studio.montage.app.model.*
 import kotlin.math.roundToInt
 
-private fun ms(v: Long) = "${v / 60000}:%02d".format((v / 1000) % 60)
+private fun ms(v: Long) = ltr("${v / 60000}:%02d".format((v / 1000) % 60))
+
+// ---------------------------------------------------------------- media
 
 @Composable
-fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit) {
+fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit, onWatermark: () -> Unit) {
     val p = vm.project
     val sel = p.main.clips.firstOrNull { it.id == vm.selectedClipId }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
-        RowButtons(
-            Lang.t("إضافة وسائط", "Add media") to onAddMedia,
-            Lang.t("قص", "Split") to { vm.splitAtPlayhead() },
-            Lang.t("نسخ", "Duplicate") to { vm.duplicateSelected() },
-            Lang.t("حذف", "Delete") to { vm.deleteSelected() }
-        )
-        RowButtons(
-            Lang.t("لأعلى", "Move up") to { vm.moveSelected(true) },
-            Lang.t("لأسفل", "Move down") to { vm.moveSelected(false) },
-            Lang.t("علامة مائية", "Watermark") to { vm.applyBrandWatermark() }
-        )
-        SectionTitle(Lang.t("مقاطع المسار الرئيسى", "Main track clips"))
+        BtnRow(Lang.t("إضافة وسائط", "Add media") to onAddMedia,
+               Lang.t("علامة مائية", "Watermark") to onWatermark)
+        BtnRow(Lang.t("حذف المقطع", "Delete") to { vm.runAction("deleteClip") },
+               Lang.t("نسخ المقطع", "Duplicate") to { vm.runAction("duplicateClip") })
+        BtnRow(Lang.t("لأعلى", "Up") to { vm.runAction("moveUp") },
+               Lang.t("لأسفل", "Down") to { vm.runAction("moveDown") })
+        Hint(Lang.t("أزرار التعديل بتشتغل على المقطع المحدد. اختار مقطع من القائمة تحت أو من الشريط الزمنى.",
+            "Edit buttons act on the selected clip. Pick one from the list below or from the timeline."))
+
+        SectionTitle(Lang.t("مقاطع المسار الرئيسى", "Main track clips"),
+            Lang.t("الترتيب من فوق لتحت هو ترتيب الظهور", "Top to bottom is playback order"))
+        if (p.main.clips.isEmpty()) {
+            EmptyState(Lang.t("مفيش وسائط بعد", "No media yet"),
+                Lang.t("إضافة وسائط", "Add media")) { onAddMedia() }
+        }
         p.main.clips.forEachIndexed { i, c ->
             val selected = c.id == vm.selectedClipId
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                    .background(if (selected) Surface2 else Color.Transparent, RoundedCornerShape(6.dp))
-                    .clickable { vm.selectedClipId = c.id; vm.seek(p.mainStarts().getOrElse(i) { 0 }) }
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .background(if (selected) Surface2 else Surface1, RoundedCornerShape(8.dp))
+                    .border(1.dp, if (selected) Accent else Color.Transparent, RoundedCornerShape(8.dp))
+                    .clickable { vm.selectClip(c.id, p.mainStarts().getOrElse(i) { 0 }) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${i + 1}. ${c.name.ifBlank { if (c.kind == MediaKind.IMAGE) "image" else "video" }}",
-                    style = MaterialTheme.typography.labelSmall, color = OnDark, maxLines = 1)
-                Text("${ms(c.durationMs)}  ${String.format("%.2f", c.speed)}x", style = MaterialTheme.typography.labelSmall, color = Muted)
+                Text(if (selected) "●" else "○", color = if (selected) Accent else Muted,
+                    style = MaterialTheme.typography.labelSmall)
+                Text("  ${i + 1}. ${c.name.ifBlank { if (c.kind == MediaKind.IMAGE) "image" else "video" }}",
+                    style = MaterialTheme.typography.labelSmall, color = OnDark, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(ltr("${ms(c.durationMs)} · ${String.format("%.2f", c.speed)}x"),
+                    style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
         if (sel != null) {
-            SectionTitle(Lang.t("المقطع المحدد", "Selected clip"))
+            SectionTitle(Lang.t("المقطع المحدد", "Selected clip"),
+                Lang.t("كل سلايدر بيتطبق على المقطع ده بس", "Every slider applies to this clip only"))
             SliderRow(Lang.t("بداية القص", "Trim start"), sel.inMs.toFloat(), 0f..maxOf(1f, sel.outMs.toFloat() - 100f),
                 { v -> vm.updateClipLive(sel.id) { it.copy(inMs = v.toLong()) } }, { vm.commitLive() },
                 fmt = { ms(it.toLong()) })
-            SliderRow(Lang.t("نهاية القص", "Trim end"), sel.outMs.toFloat(), (sel.inMs + 100).toFloat()..maxOf(sel.inMs + 200, sel.sourceDurationMs).toFloat(),
+            SliderRow(Lang.t("نهاية القص", "Trim end"), sel.outMs.toFloat(), (sel.inMs + 100).toFloat()..maxOf(sel.inMs + 200, sel.sourceDurationMs, sel.outMs).toFloat(),
                 { v -> vm.updateClipLive(sel.id) { it.copy(outMs = v.toLong()) } }, { vm.commitLive() },
                 fmt = { ms(it.toLong()) })
             SliderRow(Lang.t("السرعة", "Speed"), sel.speed, 0.25f..4f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(speed = v) } }, { vm.commitLive() },
                 fmt = { String.format("%.2fx", it) })
-            SliderRow(Lang.t("الصوت", "Volume"), sel.volume, 0f..2f,
+            SliderRow(Lang.t("صوت المقطع", "Clip volume"), sel.volume, 0f..2f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(volume = v) } }, { vm.commitLive() },
                 fmt = { "${(it * 100).roundToInt()}%" })
             SliderRow(Lang.t("تكبير", "Zoom"), sel.scale, 1f..4f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(scale = v) } }, { vm.commitLive() },
                 fmt = { String.format("%.1fx", it) })
-            SliderRow(Lang.t("تحديد أفقى", "Frame X"), sel.cropX, 0f..1f,
+            SliderRow(Lang.t("تأطير أفقى", "Frame X"), sel.cropX, 0f..1f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(cropX = v) } }, { vm.commitLive() },
                 fmt = { "${(it * 100).roundToInt()}%" })
-            SliderRow(Lang.t("تحديد رأسى", "Frame Y"), sel.cropY, 0f..1f,
+            SliderRow(Lang.t("تأطير رأسى", "Frame Y"), sel.cropY, 0f..1f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(cropY = v) } }, { vm.commitLive() },
                 fmt = { "${(it * 100).roundToInt()}%" })
             SliderRow(Lang.t("ظهور", "Fade in"), sel.fadeInMs.toFloat(), 0f..2000f,
@@ -99,12 +104,15 @@ fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit) {
                 { v -> vm.updateClipLive(sel.id) { it.copy(fadeOutMs = v.toLong()) } }, { vm.commitLive() },
                 fmt = { "${(it / 1000f * 10).roundToInt() / 10f}s" })
         }
-        SectionTitle(Lang.t("الانتقال بين المشاهد", "Transition at cuts"))
+        SectionTitle(Lang.t("الانتقال بين المشاهد", "Transition at cuts"),
+            Lang.t("تلاشى للأسود عند كل وصلة", "Dip to black at every cut"))
         SliderRow(Lang.t("مدة التلاشى", "Dip duration"), p.transitionMs.toFloat(), 0f..1000f,
             { v -> vm.updateLive(p.copy(transitionMs = v.toLong())) }, { vm.commitLive() },
             fmt = { "${it.toInt()}ms" })
     }
 }
+
+// ---------------------------------------------------------------- text
 
 @Composable
 fun TextPanel(vm: EditorViewModel) {
@@ -116,17 +124,24 @@ fun TextPanel(vm: EditorViewModel) {
             OutlinedTextField(value = draft, onValueChange = { draft = it },
                 label = { Text(Lang.t("نص جديد", "New text"), style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f), singleLine = true)
-            Box(Modifier.size(8.dp))
-            PrimaryButton(Lang.t("إضافة", "Add")) { vm.addText(draft); draft = "" }
+            Box(Modifier.padding(4.dp))
+            Btn(Lang.t("إضافة", "Add"), primary = true) {
+                if (draft.isBlank()) vm.message = Lang.t("اكتب النص الأول", "Type the text first")
+                else { vm.addText(draft); draft = "" }
+            }
         }
+        Hint(Lang.t("النص بيظهر فى المعاينة وفى الفيديو المصدر.", "Text shows in the preview and in the exported video."))
         SectionTitle(Lang.t("النصوص والترجمات", "Text and captions"))
+        if (p.texts.isEmpty()) EmptyState(Lang.t("مفيش نصوص بعد", "No text yet"))
         p.texts.forEach { t ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                .background(if (t.id == vm.selectedTextId) Surface2 else Color.Transparent, RoundedCornerShape(6.dp))
-                .clickable { vm.selectedTextId = t.id; vm.seek(t.startMs) }.padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(t.text.take(40), style = MaterialTheme.typography.labelSmall, color = OnDark, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("${ms(t.startMs)}-${ms(t.endMs)}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                .background(if (t.id == vm.selectedTextId) Surface2 else Surface1, RoundedCornerShape(8.dp))
+                .border(1.dp, if (t.id == vm.selectedTextId) Accent else Color.Transparent, RoundedCornerShape(8.dp))
+                .clickable { vm.selectedTextId = t.id; vm.seek(t.startMs) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(t.text.take(40), style = MaterialTheme.typography.labelSmall, color = OnDark, maxLines = 1,
+                    modifier = Modifier.weight(1f))
+                Text(ltr("${ms(t.startMs)}-${ms(t.endMs)}"), style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
         if (sel != null) {
@@ -139,31 +154,67 @@ fun TextPanel(vm: EditorViewModel) {
                 { v -> vm.updateTextLive(sel.id) { it.copy(posX = v) } }, { vm.commitLive() })
             SliderRow(Lang.t("رأسى", "Y"), sel.posY, -1f..1f,
                 { v -> vm.updateTextLive(sel.id) { it.copy(posY = v) } }, { vm.commitLive() })
-            SliderRow(Lang.t("البداية", "Start"), sel.startMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat()),
+            SliderRow(Lang.t("البداية", "Start"), sel.startMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat(), sel.startMs.toFloat()),
                 { v -> vm.updateTextLive(sel.id) { it.copy(startMs = v.toLong()) } }, { vm.commitLive() }, fmt = { ms(it.toLong()) })
             SliderRow(Lang.t("النهاية", "End"), sel.endMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat()),
                 { v -> vm.updateTextLive(sel.id) { it.copy(endMs = v.toLong()) } }, { vm.commitLive() }, fmt = { ms(it.toLong()) })
             SectionTitle(Lang.t("لون النص", "Text colour"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0xFFFFFFFF, 0xFF000000, 0xFFFFD54F, 0xFFFF6B4A, 0xFF4DD0A7, 0xFF64B5F6).forEach { c ->
-                    Box(Modifier.size(28.dp).background(Color(c), RoundedCornerShape(14.dp))
-                        .border(2.dp, if (sel.color == c) Accent else Color.Transparent, RoundedCornerShape(14.dp))
+                    Box(Modifier.size(34.dp).background(Color(c), RoundedCornerShape(17.dp))
+                        .border(2.dp, if (sel.color == c) Accent else Color(0xFF3C4655), RoundedCornerShape(17.dp))
                         .clickable { vm.updateTextLive(sel.id) { it.copy(color = c) }; vm.commitLive() })
                 }
             }
-            RowButtons(
-                Lang.t("خلفية", "Background") to { vm.updateTextLive(sel.id) { it.copy(bgColor = if (it.bgColor == 0L) 0x99000000 else 0L) }; vm.commitLive() },
-                Lang.t("عريض", "Bold") to { vm.updateTextLive(sel.id) { it.copy(bold = !it.bold) }; vm.commitLive() }
-            )
-            RowButtons(
-                Lang.t("تلاشى", "Fade") to { vm.updateTextLive(sel.id) { it.copy(animation = "fade") }; vm.commitLive() },
-                Lang.t("نبض", "Pop") to { vm.updateTextLive(sel.id) { it.copy(animation = "pop") }; vm.commitLive() },
-                Lang.t("بدون", "None") to { vm.updateTextLive(sel.id) { it.copy(animation = "none") }; vm.commitLive() }
-            )
-            RowButtons(Lang.t("حذف النص", "Delete text") to { vm.deleteText(sel.id) })
+            BtnRow(Lang.t("خلفية", "Background") to {
+                vm.updateTextLive(sel.id) { it.copy(bgColor = if (it.bgColor == 0L) 0x99000000 else 0L) }; vm.commitLive()
+            }, Lang.t("عريض", "Bold") to {
+                vm.updateTextLive(sel.id) { it.copy(bold = !it.bold) }; vm.commitLive()
+            })
+            SectionTitle(Lang.t("حركة النص", "Text animation"))
+            BtnRow(Lang.t("تلاشى", "Fade") to { vm.setTextAnimation(sel.id, "fade") },
+                   Lang.t("نبض", "Pop") to { vm.setTextAnimation(sel.id, "pop") },
+                   Lang.t("بدون", "None") to { vm.setTextAnimation(sel.id, "none") })
+            BtnRow(Lang.t("حذف النص", "Delete text") to { vm.runAction("deleteText") })
         }
     }
 }
+
+// ---------------------------------------------------------------- stickers
+
+@Composable
+fun StickerPanel(vm: EditorViewModel, onAddSticker: () -> Unit) {
+    val p = vm.project
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
+        Hint(Lang.t("الملصق صورة بتتحط فوق الفيديو لمدة تختارها، وبتطلع فى التصدير.",
+            "A sticker is an image placed over the video for a chosen time, and it is included in the export."))
+        BtnRow(Lang.t("إضافة ملصق", "Add sticker") to onAddSticker)
+        if (p.stickers.isEmpty()) EmptyState(Lang.t("مفيش ملصقات بعد", "No stickers yet"),
+            Lang.t("إضافة ملصق", "Add sticker")) { onAddSticker() }
+        p.stickers.forEach { st ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                .background(if (st.id == vm.selectedStickerId) Surface2 else Surface1, RoundedCornerShape(8.dp))
+                .border(1.dp, if (st.id == vm.selectedStickerId) Accent else Color.Transparent, RoundedCornerShape(8.dp))
+                .clickable { vm.selectedStickerId = st.id }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(st.name.take(24), style = MaterialTheme.typography.labelSmall, color = OnDark,
+                    maxLines = 1, modifier = Modifier.weight(1f))
+                Text(ltr("${ms(st.startMs)}-${ms(st.endMs)}"), style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+        }
+        val sel = p.stickers.firstOrNull { it.id == vm.selectedStickerId }
+        if (sel != null) {
+            SliderRow(Lang.t("الحجم", "Size"), sel.scale, 0.05f..1f, { v -> vm.updateStickerLive(sel.id) { it.copy(scale = v) } }, { vm.commitLive() }, fmt = { "${(it * 100).toInt()}%" })
+            SliderRow(Lang.t("أفقى", "X"), sel.x, -1f..1f, { v -> vm.updateStickerLive(sel.id) { it.copy(x = v) } }, { vm.commitLive() })
+            SliderRow(Lang.t("رأسى", "Y"), sel.y, -1f..1f, { v -> vm.updateStickerLive(sel.id) { it.copy(y = v) } }, { vm.commitLive() })
+            SliderRow(Lang.t("البداية", "Start"), sel.startMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat()), { v -> vm.updateStickerLive(sel.id) { it.copy(startMs = v.toLong()) } }, { vm.commitLive() }, fmt = { ms(it.toLong()) })
+            SliderRow(Lang.t("النهاية", "End"), sel.endMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat()), { v -> vm.updateStickerLive(sel.id) { it.copy(endMs = v.toLong()) } }, { vm.commitLive() }, fmt = { ms(it.toLong()) })
+            BtnRow(Lang.t("حذف الملصق", "Delete sticker") to { vm.runAction("deleteSticker") })
+        }
+    }
+}
+
+// ---------------------------------------------------------------- colour
 
 @Composable
 fun ColorPanel(vm: EditorViewModel) {
@@ -171,16 +222,14 @@ fun ColorPanel(vm: EditorViewModel) {
     val c = p.color
     fun set(f: (ColorAdjust) -> ColorAdjust) { vm.updateLive(Edit.setColor(vm.project, f(vm.project.color))) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
+        Hint(Lang.t("التعديل بيظهر فى المعاينة أول ما تسيب السلايدر، وبيتطبق على كل مقطع فى التصدير.",
+            "The change appears in the preview when you release the slider, and applies to every clip in the export."))
         SectionTitle(Lang.t("إعدادات جاهزة", "Presets"))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ColorPresets.builtin.take(3).forEach { (name, adj) ->
-                SmallChip(name) { vm.commit(Edit.setColor(vm.project, adj)) }
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ColorPresets.builtin.take(3).forEach { (name, adj) -> SmallChip(name) { vm.commit(Edit.setColor(vm.project, adj)) } }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ColorPresets.builtin.drop(3).forEach { (name, adj) ->
-                SmallChip(name) { vm.commit(Edit.setColor(vm.project, adj)) }
-            }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ColorPresets.builtin.drop(3).forEach { (name, adj) -> SmallChip(name) { vm.commit(Edit.setColor(vm.project, adj)) } }
         }
         SectionTitle(Lang.t("اللون", "Colour"))
         SliderRow(Lang.t("السطوع", "Brightness"), c.brightness, -1f..1f, { v -> set { it.copy(brightness = v) } }, { vm.commitLive() })
@@ -201,40 +250,46 @@ fun ColorPanel(vm: EditorViewModel) {
         SliderRow(Lang.t("إضاءات أحمر", "Highlight R"), c.gradeHighR, -1f..1f, { v -> set { it.copy(gradeHighR = v) } }, { vm.commitLive() })
         SliderRow(Lang.t("إضاءات أخضر", "Highlight G"), c.gradeHighG, -1f..1f, { v -> set { it.copy(gradeHighG = v) } }, { vm.commitLive() })
         SliderRow(Lang.t("إضاءات أزرق", "Highlight B"), c.gradeHighB, -1f..1f, { v -> set { it.copy(gradeHighB = v) } }, { vm.commitLive() })
-        RowButtons(
-            Lang.t("حفظ اللون", "Save grade") to { vm.updateBrand(vm.brand.copy(savedGrades = vm.brand.savedGrades + ("Grade ${vm.brand.savedGrades.size + 1}" to vm.project.color))) },
-            Lang.t("إعادة ضبط", "Reset") to { vm.commit(Edit.setColor(vm.project, ColorAdjust())) }
-        )
+        BtnRow(Lang.t("حفظ اللون", "Save grade") to { vm.saveGrade() },
+               Lang.t("إعادة ضبط", "Reset") to { vm.runAction("clearColour") })
         if (vm.brand.savedGrades.isNotEmpty()) {
             SectionTitle(Lang.t("ألوان محفوظة", "Saved grades"))
-            vm.brand.savedGrades.keys.forEach { k -> SmallChip(k) { vm.brand.savedGrades[k]?.let { vm.commit(Edit.setColor(vm.project, it)) } } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                vm.brand.savedGrades.keys.take(4).forEach { k ->
+                    SmallChip(k) { vm.brand.savedGrades[k]?.let { vm.commit(Edit.setColor(vm.project, it)) } }
+                }
+            }
         }
     }
 }
+
+// ---------------------------------------------------------------- audio
 
 @Composable
 fun AudioPanel(vm: EditorViewModel, onAddAudio: () -> Unit) {
     val p = vm.project
     val audioTrack = p.track(TrackType.AUDIO).first()
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
-        RowButtons(
-            Lang.t("إضافة صوت", "Add audio") to onAddAudio,
-            Lang.t("كتم", "Mute") to { vm.commit(Edit.toggleMute(vm.project, audioTrack.id)) }
-        )
+        BtnRow(Lang.t("إضافة صوت", "Add audio") to onAddAudio,
+               (if (audioTrack.muted) Lang.t("فتح الصوت", "Unmute") else Lang.t("كتم", "Mute")) to { vm.runAction("toggleMute") })
+        Hint(Lang.t("الصوت بيتحط على المسار الصوتى من أول المشروع، وبعدين تحرك بدايته بالسلايدر.",
+            "Audio lands on the audio track at the start; move its start with the slider."))
         SectionTitle(Lang.t("مقاطع الصوت", "Audio clips"))
-        if (audioTrack.clips.isEmpty()) Text(Lang.t("لا يوجد صوت بعد", "No audio yet"), style = MaterialTheme.typography.labelSmall, color = Muted)
+        if (audioTrack.clips.isEmpty()) EmptyState(Lang.t("مفيش صوت بعد", "No audio yet"))
         audioTrack.clips.forEach { c ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                .background(if (c.id == vm.selectedClipId) Surface2 else Color.Transparent, RoundedCornerShape(6.dp))
-                .clickable { vm.selectedClipId = c.id }.padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(c.name.ifBlank { "audio" }, style = MaterialTheme.typography.labelSmall, color = OnDark, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("${ms(c.startMs)}  ${ms(c.durationMs)}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                .background(if (c.id == vm.selectedClipId) Surface2 else Surface1, RoundedCornerShape(8.dp))
+                .border(1.dp, if (c.id == vm.selectedClipId) Accent else Color.Transparent, RoundedCornerShape(8.dp))
+                .clickable { vm.selectClip(c.id, null) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(c.name.ifBlank { "audio" }, style = MaterialTheme.typography.labelSmall, color = OnDark,
+                    maxLines = 1, modifier = Modifier.weight(1f))
+                Text(ltr("${ms(c.startMs)} · ${ms(c.durationMs)}"), style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
         val sel = audioTrack.clips.firstOrNull { it.id == vm.selectedClipId }
         if (sel != null) {
-            SliderRow(Lang.t("البداية", "Start"), sel.startMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat()),
+            SliderRow(Lang.t("البداية", "Start"), sel.startMs.toFloat(), 0f..maxOf(1000f, p.durationMs.toFloat(), sel.startMs.toFloat()),
                 { v -> vm.updateClipLive(sel.id) { it.copy(startMs = v.toLong()) } }, { vm.commitLive() }, fmt = { ms(it.toLong()) })
             SliderRow(Lang.t("الصوت", "Volume"), sel.volume, 0f..2f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(volume = v) } }, { vm.commitLive() }, fmt = { "${(it * 100).roundToInt()}%" })
@@ -244,40 +299,50 @@ fun AudioPanel(vm: EditorViewModel, onAddAudio: () -> Unit) {
                 { v -> vm.updateClipLive(sel.id) { it.copy(fadeOutMs = v.toLong()) } }, { vm.commitLive() }, fmt = { "${it.toInt()}ms" })
         }
         SectionTitle(Lang.t("مؤثرات صوتية من الهوية", "Brand sound effects"))
-        if (vm.brand.soundEffectUris.isEmpty()) Text(Lang.t("أضف مؤثرات من شاشة الهوية البصرية", "Add effects in the brand kit"), style = MaterialTheme.typography.labelSmall, color = Muted)
-        vm.brand.soundEffectUris.forEach { uri ->
-            SmallChip(uri.substringAfterLast('/').take(14)) {
-                vm.commit(Edit.addClip(vm.project, audioTrack.id,
-                    Clip(uri = uri, kind = MediaKind.AUDIO, name = "sfx", sourceDurationMs = 3000, outMs = 3000, startMs = vm.playheadMs)))
+        if (vm.brand.soundEffectUris.isEmpty()) {
+            Text(Lang.t("أضف مؤثرات من شاشة الهوية البصرية", "Add effects in the brand kit"),
+                style = MaterialTheme.typography.labelSmall, color = Muted)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            vm.brand.soundEffectUris.take(4).forEach { uri ->
+                SmallChip(uri.substringAfterLast('/').take(14)) {
+                    vm.commit(Edit.addClip(vm.project, audioTrack.id,
+                        Clip(uri = uri, kind = MediaKind.AUDIO, name = "sfx", sourceDurationMs = 3000, outMs = 3000, startMs = vm.playheadMs)))
+                    vm.message = Lang.t("تمت إضافة المؤثر", "Effect added")
+                }
             }
         }
     }
 }
+
+// ---------------------------------------------------------------- smart
 
 @Composable
 fun AiPanel(vm: EditorViewModel) {
     var script by remember { mutableStateOf("") }
     val a = vm.analysis
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
-        PrimaryButton(Lang.t("تحليل المحتوى", "Analyse content"), Modifier.fillMaxWidth()) { vm.analyse() }
+        Btn(Lang.t("تحليل المحتوى", "Analyse content"), Modifier.fillMaxWidth(), primary = true) { vm.analyse() }
         if (a != null) {
-            Text(Lang.t("ضربات: ${a.beats.size}   إيقاع: ${a.bpm?.toInt() ?: "-"} BPM   صمت: ${a.silenceMs / 1000}ث",
-                "Beats: ${a.beats.size}   Tempo: ${a.bpm?.toInt() ?: "-"} BPM   Silence: ${a.silenceMs / 1000}s"),
+            Text(ltr("${Lang.t("ضربات", "Beats")}: ${a.beats.size}  ·  ${a.bpm?.toInt() ?: "-"} BPM  ·  ${Lang.t("صمت", "silence")} ${a.silenceMs / 1000}s"),
                 style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(vertical = 6.dp))
-            a.hook?.let { Text(Lang.t("أقوى لحظة: ${ms(it.startMs)}", "Strongest moment: ${ms(it.startMs)}"), style = MaterialTheme.typography.labelSmall, color = Muted) }
+            a.hook?.let { Text(ltr("${Lang.t("أقوى لحظة", "Strongest moment")}: ${ms(it.startMs)}"),
+                style = MaterialTheme.typography.labelSmall, color = Muted) }
         }
-        SectionTitle(Lang.t("التحرير الذكى", "Smart editing"))
-        RowButtons(Lang.t("هوك أولاً", "Hook first") to { vm.applyHookFirst() },
-            Lang.t("قص الصمت", "Smart cut") to { vm.applySmartCut() })
-        RowButtons(Lang.t("مزامنة الإيقاع", "Beat sync") to { vm.applyBeatSync() },
-            Lang.t("تأطير تلقائى", "Auto frame") to { vm.autoFrame() })
-        SectionTitle(Lang.t("الترجمة التلقائية", "Auto captions"))
+        SectionTitle(Lang.t("التحرير الذكى", "Smart editing"),
+            Lang.t("كل واحد بيقولك اتعمل إيه، أو محتاج إيه", "Each one tells you what it did, or what it needs"))
+        BtnRow(Lang.t("هوك أولاً", "Hook first") to { vm.applyHookFirst() },
+               Lang.t("قص الصمت", "Smart cut") to { vm.applySmartCut() })
+        BtnRow(Lang.t("مزامنة الإيقاع", "Beat sync") to { vm.applyBeatSync() },
+               Lang.t("تأطير تلقائى", "Auto frame") to { vm.autoFrame() })
+        SectionTitle(Lang.t("الترجمة", "Captions"),
+            Lang.t("بتتوزع من نص بتكتبه انت", "Timed from a script you type"))
         OutlinedTextField(value = script, onValueChange = { script = it },
             label = { Text(Lang.t("اكتب النص المنطوق", "Type the spoken script")) },
             modifier = Modifier.fillMaxWidth())
-        RowButtons(Lang.t("توزيع الترجمة", "Place captions") to { vm.autoCaptions(script) })
+        BtnRow(Lang.t("توزيع الترجمة", "Place captions") to { vm.autoCaptions(script) })
         SectionTitle(Lang.t("مراجعة الجودة", "Quality review"))
-        RowButtons(Lang.t("تحديث المراجعة", "Run review") to { vm.runReview() })
+        BtnRow(Lang.t("تحديث المراجعة", "Run review") to { vm.runReview() })
         vm.findings.forEach { f -> FindingRow(f) }
     }
 }
@@ -292,12 +357,4 @@ private fun FindingRow(f: Finding) {
     }
     Text(Lang.t(f.messageAr, f.messageEn), style = MaterialTheme.typography.labelSmall, color = color,
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
-}
-
-@Composable
-fun SmallChip(label: String, onClick: () -> Unit) {
-    Box(Modifier.background(Surface2, RoundedCornerShape(20.dp)).clickable { onClick() }
-        .padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = OnDark)
-    }
 }

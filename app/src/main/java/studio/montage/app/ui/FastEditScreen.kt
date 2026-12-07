@@ -38,7 +38,7 @@ fun FastEditScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) 
     }
     Column(Modifier.fillMaxSize().background(Bg).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TopAction(Lang.t("رجوع", "Back")) { onBack() }
+            Btn(Lang.t("رجوع", "Back")) { onBack() }
             Text(Lang.t("مونتاج سريع", "Fast edit"), style = MaterialTheme.typography.titleMedium, color = Accent,
                 modifier = Modifier.padding(start = 8.dp))
         }

@@ -58,7 +58,7 @@ data class ExportOptions(
         if (bitrateMbps > 0) return (bitrateMbps * 1_000_000).toInt()
         val (w, h) = outSize(aspect)
         val bpp = if (codec == Codec.H265) 0.07f else 0.1f
-        return (w * h * 30 * bpp).toInt().coerceIn(1_500_000, 80_000_000)
+        return (w * h * 30 * bpp).toInt().coerceIn(700_000, 80_000_000)
     }
 }
 
@@ -117,7 +117,8 @@ object Exporter {
 
             val afx = ArrayList<AudioProcessor>()
             if (c.speed != 1f) afx += SonicAudioProcessor().apply { setSpeed(c.speed); setPitch(1f) }
-            if (c.volume != 1f) afx += volumeProcessor(c.volume)
+            val vol = c.volume * p.masterVolume
+            if (vol != 1f) afx += volumeProcessor(vol)
 
             val b = EditedMediaItem.Builder(mi.build()).setEffects(Effects(afx, vfx))
             if (c.muted || p.main.muted) b.setRemoveAudio(true)
@@ -149,6 +150,10 @@ object Exporter {
                 items += EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(Effects(afx, emptyList())).build()
                 cursor = c.startMs + len
             }
+            if (cursor < total) {
+                val f = File(ctx.cacheDir, "silence_${newId()}.wav"); writeSilence(f, total - cursor); temps += f
+                items += EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(f))).setDurationUs((total - cursor) * 1000).build()
+            }
             if (items.isNotEmpty()) sequences += EditedMediaItemSequence(items)
         }
 
@@ -157,6 +162,12 @@ object Exporter {
         if (!p.color.isNeutral) global += AdjustEffect(p.color)
         val overlays = ArrayList<androidx.media3.effect.TextureOverlay>()
         for (t in p.texts) overlays += TimedText(t, outH)
+        for (st in p.stickers) {
+            try {
+                val bmp = ctx.contentResolver.openInputStream(Uri.parse(st.uri))?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                if (bmp != null) overlays += TimedBitmap(bmp, st, outW)
+            } catch (_: Exception) {}
+        }
         p.watermarkUri?.let { u ->
             try {
                 val bmp = ctx.contentResolver.openInputStream(Uri.parse(u))?.use { android.graphics.BitmapFactory.decodeStream(it) }
@@ -191,6 +202,18 @@ object Exporter {
             raf.write(h.array())
             val z = ByteArray(65536); var left = bytes
             while (left > 0) { val k = minOf(left, z.size); raf.write(z, 0, k); left -= k }
+        }
+    }
+
+    /** Sticker image, visible only between its start and end times. */
+    class TimedBitmap(private val bmp: android.graphics.Bitmap, private val st: Sticker, private val outW: Int) : BitmapOverlay() {
+        override fun getBitmap(presentationTimeUs: Long): android.graphics.Bitmap = bmp
+        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+            val ms = presentationTimeUs / 1000
+            val visible = ms in st.startMs until st.endMs
+            val w = (bmp.width.toFloat() * st.scale / outW.coerceAtLeast(1)).coerceIn(0.02f, 1f)
+            return OverlaySettings.Builder().setAlphaScale(if (visible) 1f else 0f)
+                .setScale(w, w).setBackgroundFrameAnchor(st.x, st.y).build()
         }
     }
 

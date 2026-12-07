@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import studio.montage.app.ai.*
+import studio.montage.app.edit.*
 import studio.montage.app.data.*
 import studio.montage.app.media.*
 import studio.montage.app.model.*
@@ -39,6 +40,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var playheadMs by mutableStateOf(0L)
     var selectedClipId by mutableStateOf<String?>(null)
     var selectedTextId by mutableStateOf<String?>(null)
+    var selectedStickerId by mutableStateOf<String?>(null)
     var message by mutableStateOf<String?>(null)
     var busy by mutableStateOf<String?>(null)
     var analysis by mutableStateOf<Analysis?>(null)
@@ -79,10 +81,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (next == project) return
         hist.commit(next); project = hist.current; syncFlags(); afterChange()
     }
-    /** Live edit for sliders: updates the view without pushing an undo step. */
-    fun updateLive(next: Project) { project = next }
+    /** Live edit for sliders: updates the view without pushing an undo step, and shows the colour change immediately. */
+    fun updateLive(next: Project) {
+        project = next
+        // Volume is safe to change while playing. Colour is not: re-configuring the video pipeline on
+        // every drag frame is what made the colour sliders look dead, so it is applied once on release.
+        val v = next.masterVolume.coerceIn(0f, 2f)
+        if (player.volume != v) player.volume = v
+    }
     /** Ends a live edit and records one undo step. */
-    fun commitLive() { hist.commit(project); project = hist.current; syncFlags(); afterChange() }
+    fun commitLive() { hist.commit(project); project = hist.current; syncFlags(); afterChange(); applyColourToPlayer() }
 
     private fun syncFlags() { canUndo = hist.canUndo; canRedo = hist.canRedo }
     private fun afterChange() { refreshPreview(); scheduleSave() }
@@ -90,8 +98,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         saveJob?.cancel()
         saveJob = viewModelScope.launch { delay(600); store.save(project); projects = store.list() }
     }
-    fun undo() { if (hist.canUndo) { project = hist.undo(); syncFlags(); afterChange() } }
-    fun redo() { if (hist.canRedo) { project = hist.redo(); syncFlags(); afterChange() } }
+    fun undo() {
+        if (!hist.canUndo) { message = Lang.t("مفيش تعديل أتراجع عنه", "Nothing to undo"); return }
+        project = hist.undo(); syncFlags(); afterChange()
+        message = Lang.t("تم الرجوع خطوة", "Undone")
+    }
+    fun redo() {
+        if (!hist.canRedo) { message = Lang.t("مفيش تعديل أرجّعه", "Nothing to redo"); return }
+        project = hist.redo(); syncFlags(); afterChange()
+    }
 
     fun rename(name: String) = commit(project.copy(name = name, modifiedAt = System.currentTimeMillis()))
     fun setAspect(a: Aspect) = commit(project.copy(aspect = a))
@@ -103,22 +118,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun updateTextLive(id: String, f: (TextItem) -> TextItem) { updateLive(Edit.updateText(project, id, f)) }
     fun deleteText(id: String) { commit(Edit.deleteText(project, id)); selectedTextId = null }
 
-    fun splitAtPlayhead() {
-        val starts = project.mainStarts()
-        val idx = project.main.clips.indices.firstOrNull { playheadMs > starts[it] && playheadMs < starts[it] + project.main.clips[it].durationMs }
-            ?: return
-        commit(Edit.splitAt(project, project.main.clips[idx].id, playheadMs))
-    }
-    fun deleteSelected() {
-        val id = selectedClipId ?: return
-        commit(Edit.deleteClip(project, id)); selectedClipId = null
-    }
-    fun duplicateSelected() { val id = selectedClipId ?: return; commit(Edit.duplicateClip(project, id)) }
-    fun moveSelected(up: Boolean) {
-        val id = selectedClipId ?: return
-        val i = project.main.clips.indexOfFirst { it.id == id }
-        if (i < 0) return
-        commit(Edit.moveClip(project, id, if (up) i - 1 else i + 1))
+    fun splitAtPlayhead() = runAction("split")
+    fun deleteSelected() = runAction("deleteClip")
+    fun duplicateSelected() = runAction("duplicateClip")
+    fun moveSelected(up: Boolean) = runAction(if (up) "moveUp" else "moveDown")
+    /** Set a watermark image directly on the project. */
+    fun setWatermark(uri: Uri) {
+        commit(project.copy(watermarkUri = uri.toString(), watermarkOpacity = brand.watermarkOpacity))
+        message = Lang.t("تم وضع العلامة المائية", "Watermark applied")
     }
     fun updateClipLive(id: String, f: (Clip) -> Clip) { updateLive(Edit.updateClip(project, id, f)) }
 
@@ -129,28 +136,45 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             busy = Lang.t("جارى استيراد الوسائط…", "Importing media…")
             val ctx = getApplication<Application>()
             val results = withContext(Dispatchers.IO) {
-                uris.mapNotNull { u ->
+                var failed = 0
+                val clips = uris.map { u ->
                     try { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-                    val info = try { Probe.info(ctx, u) } catch (e: Exception) { null } ?: return@mapNotNull null
-                    Clip(uri = u.toString(), kind = info.kind, name = info.name, sourceDurationMs = info.durationMs, outMs = info.durationMs)
+                    val info = try { Probe.info(ctx, u) } catch (e: Exception) { null }
+                    if (info == null) {
+                        // Probing failed: still add the clip with a safe default so the UI never goes dead.
+                        failed++
+                        val mime = try { ctx.contentResolver.getType(u) ?: "" } catch (e: Exception) { "" }
+                        val kind = if (mime.startsWith("image/")) MediaKind.IMAGE else if (mime.startsWith("audio/")) MediaKind.AUDIO else MediaKind.VIDEO
+                        Clip(uri = u.toString(), kind = kind, name = u.lastPathSegment ?: "media",
+                            sourceDurationMs = if (kind == MediaKind.IMAGE) 4000 else 5000, outMs = if (kind == MediaKind.IMAGE) 4000 else 5000)
+                    } else Clip(uri = u.toString(), kind = info.kind, name = info.name, sourceDurationMs = info.durationMs, outMs = info.durationMs)
                 }
+                clips to failed
             }
+            val (clips, failed) = results
             var p = project
-            for (c in results) {
+            for (c in clips) {
                 p = if (c.kind == MediaKind.AUDIO) {
                     val at = p.durationMs
                     Edit.addClip(p, p.track(TrackType.AUDIO).first().id, c.copy(startMs = at))
                 } else Edit.addToMain(p, c)
             }
             busy = null
-            if (results.isEmpty()) message = Lang.t("تعذر قراءة الملفات المختارة", "Could not read the selected files")
-            else { commit(p); message = Lang.t("تمت إضافة ${results.size} عنصر", "Added ${results.size} item(s)") }
+            commit(p)
+            selectedClipId = p.main.clips.lastOrNull()?.id
+            message = when {
+                clips.isEmpty() -> Lang.t("تعذر قراءة الملفات المختارة", "Could not read the selected files")
+                failed > 0 -> Lang.t("تمت إضافة ${clips.size} عنصر، وفشل قراءة $failed ملف (اتضافوا بمدة افتراضية)", "Added ${clips.size} item(s); $failed could not be read and were added with a default length")
+                else -> Lang.t("تمت إضافة ${clips.size} عنصر", "Added ${clips.size} item(s)")
+            }
         }
     }
 
     fun applyBrandWatermark() {
-        val logo = brand.logoUri ?: return
+        val logo = brand.logoUri
+        if (logo == null) { message = Lang.t("اختار صورة العلامة المائية", "Choose a watermark image"); return }
         commit(project.copy(watermarkUri = logo, watermarkOpacity = brand.watermarkOpacity))
+        message = Lang.t("تم وضع علامة الهوية", "Brand watermark applied")
     }
 
     // ---------- playback ----------
@@ -167,7 +191,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
             player.setMediaItems(items); player.prepare()
         }
-        try { player.setVideoEffects(if (project.color.isNeutral) emptyList() else listOf(AdjustEffect(project.color))) } catch (_: Exception) {}
+        applyColourToPlayer(force = true)
     }
 
     fun seek(ms: Long) {
@@ -312,6 +336,44 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         message = Lang.t("تم إنشاء ${caps.size} سطر ترجمة", "Created ${caps.size} caption lines")
     }
 
+    fun setMasterVolume(v: Float) { updateLive(project.copy(masterVolume = v)) }
+
+    fun addSticker(uri: Uri, name: String = "sticker") {
+        try { getApplication<Application>().contentResolver
+            .takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+        val st = Sticker(uri = uri.toString(), name = name, startMs = playheadMs,
+            endMs = playheadMs + 3000, x = 0f, y = 0f, scale = 0.3f)
+        commit(Edit.addSticker(project, st))
+        selectedStickerId = st.id
+        message = Lang.t("تمت إضافة الملصق", "Sticker added")
+    }
+    fun updateStickerLive(id: String, f: (Sticker) -> Sticker) { updateLive(Edit.updateSticker(project, id, f)) }
+    fun deleteSticker(id: String) { commit(Edit.deleteSticker(project, id)) }
+
+    /** One button: analyse the audio, then cut the silent gaps out of the timeline. */
+    fun analyseAndSmartCut() {
+        viewModelScope.launch {
+            busy = Lang.t("بحلل الصوت وبقص الصمت…", "Analysing audio and cutting silence…")
+            val ctx = getApplication<Application>()
+            val p = project
+            val a = withContext(Dispatchers.IO) { analyseBlocking(ctx, p) }
+            analysis = a
+            if (a == null) {
+                busy = null
+                message = Lang.t("مفيش صوت فى المشروع أقصه", "No audio in the project to cut")
+                return@launch
+            }
+            var q = project
+            for (r in a.silences.sortedByDescending { it.startMs }) q = Edit.rippleDelete(q, r.startMs, r.endMs)
+            busy = null
+            if (q == project) message = Lang.t("مفيش صمت يستاهل الحذف", "No silence worth cutting")
+            else {
+                commit(q)
+                message = Lang.t("القص الذكى حذف ${a.silences.size} فترة صمت (${a.silenceMs / 1000} ثانية)", "Smart cut removed ${a.silences.size} silent gaps (${a.silenceMs / 1000}s)")
+            }
+        }
+    }
+
     fun runReview() {
         val a = analysis
         findings = Review.run(project, a?.loudnessDb, a?.clipping, a?.silenceMs ?: 0)
@@ -371,6 +433,75 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             message = Lang.t("المونتاج الأولى جاهز: ${proj.main.clips.size} مقطع", "First cut ready: ${proj.main.clips.size} clips")
             onDone()
         }
+    }
+
+    // ---------- one path for every button ----------
+    /** The editing state the pure handlers read. */
+    fun session() = Session(project, selectedClipId, selectedTextId, selectedStickerId, playheadMs)
+
+    /**
+     * Runs a discrete control by id. Every path ends in a visible Arabic message, so a tap can
+     * never be silent: either something changed, or the message says what is missing.
+     */
+    fun runAction(id: String) {
+        when (val o = EditActions.run(id, session())) {
+            is Outcome.Ok -> {
+                if (o.changed) commit(o.session.project) else { project = o.session.project; syncFlags() }
+                selectedClipId = o.session.selectedClipId
+                selectedTextId = o.session.selectedTextId
+                selectedStickerId = o.session.selectedStickerId
+                if (o.session.playheadMs != playheadMs) seek(o.session.playheadMs)
+                message = Lang.t(o.ar, o.en)
+            }
+            is Outcome.Blocked -> message = Lang.t(o.ar, o.en)
+        }
+    }
+
+    /** Runs every discrete handler against the open project and reports what actually happened. */
+    fun selfTest(): List<Pair<String, Pair<Boolean, String>>> = EditActions.ids.map { id ->
+        val o = EditActions.run(id, session())
+        val (ar, en) = EditActions.label(id)
+        val text = when (o) { is Outcome.Ok -> Lang.t(o.ar, o.en); is Outcome.Blocked -> Lang.t(o.ar, o.en) }
+        Lang.t(ar, en) to ((o is Outcome.Ok) to text)
+    }
+
+    fun selectClip(id: String, at: Long?) {
+        selectedClipId = id
+        selectedTextId = null
+        if (at != null) seek(at)
+    }
+
+    fun setTextAnimation(id: String, animation: String) {
+        updateTextLive(id) { it.copy(animation = animation) }
+        commitLive()
+        message = Lang.t("تم تغيير حركة النص", "Text animation changed")
+    }
+
+    fun saveGrade() {
+        val name = "درجة ${brand.savedGrades.size + 1}"
+        updateBrand(brand.copy(savedGrades = brand.savedGrades + (name to project.color)))
+        message = Lang.t("تم حفظ درجة اللون", "Grade saved")
+    }
+
+    private var colourWarned = false
+    private var lastColour: ColorAdjust? = null
+
+    /** Applies the colour grade to the preview player, once per gesture. */
+    private fun applyColourToPlayer(force: Boolean = false) {
+        if (!force && project.color == lastColour) return
+        lastColour = project.color
+        val wasPlaying = player.isPlaying
+        if (wasPlaying) try { player.pause() } catch (_: Exception) {}
+        try {
+            player.setVideoEffects(if (project.color.isNeutral) emptyList() else listOf(AdjustEffect(project.color)))
+        } catch (e: Exception) {
+            if (!colourWarned) {
+                colourWarned = true
+                message = Lang.t("المعاينة على الجهاز ده مش قادرة تعرض تعديل اللون، بس التصدير بيطبقه على الملف",
+                    "This device cannot show the colour change in the preview, but the export still applies it")
+            }
+        }
+        if (wasPlaying) try { player.play() } catch (_: Exception) {}
     }
 
     override fun onCleared() {

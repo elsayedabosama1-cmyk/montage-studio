@@ -35,6 +35,10 @@ object ProjectJson {
         put("color", p.color.toJson()); put("transition", p.transitionMs)
         put("wm", p.watermarkUri ?: JSONObject.NULL); put("wmo", p.watermarkOpacity.toDouble())
         put("beats", JSONArray(p.beatsMs)); put("created", p.createdAt); put("modified", p.modifiedAt)
+        put("stickers", JSONArray(p.stickers.map { st -> JSONObject().apply {
+            put("id", st.id); put("uri", st.uri); put("name", st.name); put("s", st.startMs); put("e", st.endMs)
+            put("x", st.x.toDouble()); put("y", st.y.toDouble()); put("scale", st.scale.toDouble()) } }))
+        put("mv", p.masterVolume.toDouble())
     }
 
     fun fromJson(o: JSONObject): Project {
@@ -44,9 +48,14 @@ object ProjectJson {
                 (0 until cs.length()).map { clip(cs.getJSONObject(it)) }, t.optBoolean("muted"), t.optBoolean("locked")) } }
         val texts = o.optJSONArray("texts")?.let { a -> (0 until a.length()).map { text(a.getJSONObject(it)) } } ?: emptyList()
         val beats = o.optJSONArray("beats")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList()
+        val stickers = o.optJSONArray("stickers")?.let { a -> (0 until a.length()).map { i ->
+            val st = a.getJSONObject(i)
+            Sticker(st.getString("id"), st.getString("uri"), st.optString("name"), st.optLong("s"), st.optLong("e"),
+                st.optDouble("x").toFloat(), st.optDouble("y").toFloat(), st.optDouble("scale", 0.3).toFloat()) } } ?: emptyList()
         return Project(o.getString("id"), o.optString("name", "Untitled"), Aspect.valueOf(o.optString("aspect", "R9x16")),
             tracks, texts, ColorAdjust.fromJson(o.optJSONObject("color")), o.optLong("transition"),
             if (o.isNull("wm")) null else o.optString("wm"), o.optDouble("wmo", 0.6).toFloat(), beats,
+            stickers, o.optDouble("mv", 1.0).toFloat(),
             o.optLong("created"), o.optLong("modified"))
     }
     fun encode(p: Project): String = toJson(p).toString()

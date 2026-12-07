@@ -95,6 +95,17 @@ enum class Aspect(val w: Int, val h: Int, val label: String) {
     val ratio get() = w.toFloat() / h
 }
 
+/** An image placed over the video for a time range (sticker / logo / graphic). Exported as a bitmap overlay. */
+data class Sticker(
+    val id: String = newId(),
+    val uri: String,
+    val name: String = "",
+    val startMs: Long = 0,
+    val endMs: Long = 3000,
+    val x: Float = 0f, val y: Float = 0f,     // NDC, y up
+    val scale: Float = 0.3f                    // fraction of output width
+)
+
 data class Project(
     val id: String = newId(),
     val name: String = "Untitled",
@@ -106,6 +117,8 @@ data class Project(
     val watermarkUri: String? = null,
     val watermarkOpacity: Float = 0.6f,
     val beatsMs: List<Long> = emptyList(),
+    val stickers: List<Sticker> = emptyList(),
+    val masterVolume: Float = 1f,               // 0..2, applied to every clip and the preview player
     val createdAt: Long = System.currentTimeMillis(),
     val modifiedAt: Long = System.currentTimeMillis()
 ) {

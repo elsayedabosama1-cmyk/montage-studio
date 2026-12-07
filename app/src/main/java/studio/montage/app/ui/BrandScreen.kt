@@ -48,12 +48,12 @@ fun BrandScreen(vm: EditorViewModel, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TopAction(Lang.t("رجوع", "Back")) { onBack() }
+            Btn(Lang.t("رجوع", "Back")) { onBack() }
             Text(Lang.t("الهوية البصرية", "Brand kit"), style = MaterialTheme.typography.titleMedium, color = Accent,
                 modifier = Modifier.padding(start = 8.dp))
         }
         SectionTitle(Lang.t("الشعار والعلامة المائية", "Logo and watermark"))
-        RowButtons(Lang.t("اختيار الشعار", "Pick logo") to { logoPicker.launch(arrayOf("image/*")) })
+        BtnRow(Lang.t("اختيار الشعار", "Pick logo") to { logoPicker.launch(arrayOf("image/*")) })
         Text(b.logoUri?.substringAfterLast('/') ?: Lang.t("لا يوجد شعار", "No logo yet"),
             style = MaterialTheme.typography.labelSmall, color = Muted)
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,13 +73,13 @@ fun BrandScreen(vm: EditorViewModel, onBack: () -> Unit) {
         }
 
         SectionTitle(Lang.t("المقدمة والخاتمة", "Intro and outro"))
-        RowButtons(Lang.t("اختيار مقدمة", "Pick intro") to { introPicker.launch(arrayOf("video/*")) },
+        BtnRow(Lang.t("اختيار مقدمة", "Pick intro") to { introPicker.launch(arrayOf("video/*")) },
             Lang.t("اختيار خاتمة", "Pick outro") to { outroPicker.launch(arrayOf("video/*")) })
         Text("${Lang.t("مقدمة", "Intro")}: ${b.introUri?.substringAfterLast('/') ?: "-"}  ·  ${Lang.t("خاتمة", "Outro")}: ${b.outroUri?.substringAfterLast('/') ?: "-"}",
             style = MaterialTheme.typography.labelSmall, color = Muted)
 
         SectionTitle(Lang.t("المؤثرات الصوتية", "Sound effects"))
-        RowButtons(Lang.t("إضافة مؤثر", "Add effect") to { sfxPicker.launch(arrayOf("audio/*")) })
+        BtnRow(Lang.t("إضافة مؤثر", "Add effect") to { sfxPicker.launch(arrayOf("audio/*")) })
         b.soundEffectUris.forEach { Text(it.substringAfterLast('/'), style = MaterialTheme.typography.labelSmall, color = Muted) }
 
         SectionTitle(Lang.t("الخطوط", "Fonts"))
@@ -91,7 +91,7 @@ fun BrandScreen(vm: EditorViewModel, onBack: () -> Unit) {
         b.savedGrades.keys.forEach { k ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(k, style = MaterialTheme.typography.labelSmall, color = OnDark)
-                TopAction(Lang.t("حذف", "Remove")) { vm.updateBrand(b.copy(savedGrades = b.savedGrades - k)) }
+                Btn(Lang.t("حذف", "Remove")) { vm.updateBrand(b.copy(savedGrades = b.savedGrades - k)) }
             }
         }
     }

@@ -48,7 +48,6 @@ private class AdjustShader(private val a: ColorAdjust, useHdr: Boolean) : BaseGl
         program.setFloatsUniform("uGradeH", floatArrayOf(a.gradeHighR, a.gradeHighG, a.gradeHighB))
         program.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN, 0, 4)
-        GlUtil.checkGlError()
     }
 
     override fun release() { super.release(); program.delete() }

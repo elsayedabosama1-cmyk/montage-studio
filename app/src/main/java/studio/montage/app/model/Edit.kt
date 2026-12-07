@@ -92,6 +92,11 @@ object Edit {
     fun updateText(p: Project, id: String, f: (TextItem) -> TextItem) = p.copy(texts = p.texts.map { if (it.id == id) f(it) else it }, modifiedAt = System.currentTimeMillis())
     fun deleteText(p: Project, id: String) = p.copy(texts = p.texts.filter { it.id != id }, modifiedAt = System.currentTimeMillis())
 
+    fun addSticker(p: Project, s: Sticker) = p.copy(stickers = p.stickers + s, modifiedAt = System.currentTimeMillis())
+    fun updateSticker(p: Project, id: String, f: (Sticker) -> Sticker) =
+        p.copy(stickers = p.stickers.map { if (it.id == id) f(it) else it }, modifiedAt = System.currentTimeMillis())
+    fun deleteSticker(p: Project, id: String) = p.copy(stickers = p.stickers.filter { it.id != id }, modifiedAt = System.currentTimeMillis())
+
     fun setColor(p: Project, c: ColorAdjust) = p.copy(color = c, modifiedAt = System.currentTimeMillis())
 
     /** Remove [fromMs, toMs) of the main timeline (ripple). Used by smart cut. */

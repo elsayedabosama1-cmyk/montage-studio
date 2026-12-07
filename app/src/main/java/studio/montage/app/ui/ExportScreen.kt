@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,71 +37,95 @@ import studio.montage.app.media.ExportOptions
 import studio.montage.app.media.Presets
 import java.io.File
 
+/** One rung of the quality ladder. Automatic means "1080 for whatever shape the project is". */
+private data class Quality(val label: String, val shortSide: Int, val auto: Boolean = false)
+
 @Composable
 fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val p = vm.project
-    var presetId by remember { mutableStateOf(Presets.all.first().id) }
-    var shortSide by remember { mutableStateOf(1080) }
+    var presetId by remember { mutableStateOf<String?>(null) }
+    var quality by remember { mutableStateOf(Quality(Lang.t("تلقائى", "Automatic"), 1080, auto = true)) }
     var codec by remember { mutableStateOf(Codec.H264) }
-    val preset = Presets.all.first { it.id == presetId }
-    val opts = ExportOptions(shortSide = shortSide, codec = codec)
+
+    val qualities = listOf(
+        Quality(Lang.t("تلقائى", "Automatic"), 1080, auto = true),
+        Quality("360p", 360),
+        Quality("480p", 480),
+        Quality("720p", 720),
+        Quality("1080p", 1080),
+        Quality("4K", 2160)
+    )
+    val opts = ExportOptions(shortSide = (quality ?: qualities[0]).shortSide, codec = codec)
     val (w, h) = opts.outSize(p.aspect)
+    val mbps = opts.bitrate(p.aspect) / 1_000_000f
 
     Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TopAction(Lang.t("رجوع", "Back")) { onBack() }
+            Btn(Lang.t("رجوع", "Back")) { onBack() }
             Text(Lang.t("تصدير", "Export"), style = MaterialTheme.typography.titleMedium, color = Accent,
-                modifier = Modifier.padding(start = 8.dp))
+                modifier = Modifier.padding(start = 10.dp))
         }
-        SectionTitle(Lang.t("جاهز للنشر", "Social presets"))
-        Presets.all.forEach { pr ->
+        Hint(Lang.t("اختار الجودة بنفسك أو سيبها تلقائى. الأرقام اللى جنب كل اختيار هى نفس الأرقام اللى هتتكتب فى الملف.",
+            "Pick the quality yourself or leave it automatic. The numbers beside each choice are the numbers the file will have."))
+
+        SectionTitle(Lang.t("جودة التصدير", "Export quality"))
+        qualities.forEach { q ->
+            val o = ExportOptions(shortSide = q.shortSide, codec = codec)
+            val (qw, qh) = o.outSize(p.aspect)
+            val selected = quality?.label == q.label
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                .background(if (pr.id == presetId) Surface2 else Surface1, RoundedCornerShape(8.dp))
-                .clickable { presetId = pr.id; shortSide = pr.shortSide; codec = pr.codec }.padding(10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(pr.label, style = MaterialTheme.typography.bodyMedium, color = OnDark)
-                Text("${pr.aspect.label} · ${pr.shortSide}p · ${Lang.t("حد ${pr.maxSeconds}ث", "max ${pr.maxSeconds}s")}",
+                .background(if (selected) Surface2 else Surface1, RoundedCornerShape(8.dp))
+                .border(1.dp, if (selected) Accent else Color(0xFF262E39), RoundedCornerShape(8.dp))
+                .clickable { quality = q }.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(q.label, style = MaterialTheme.typography.bodyMedium, color = if (selected) Accent else OnDark)
+                Text(ltr("$qw×$qh · ${(o.bitrate(p.aspect) / 1_000_000f).toInt()} Mbps"),
                     style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
-        SectionTitle(Lang.t("الدقة", "Resolution"))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(720, 1080, 1440, 2160).forEach { r ->
-                Box(Modifier.background(if (shortSide == r) Accent else Surface2, RoundedCornerShape(16.dp))
-                    .clickable { shortSide = r }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text("${r}p", style = MaterialTheme.typography.labelSmall, color = if (shortSide == r) Color.White else OnDark)
-                }
+
+        SectionTitle(Lang.t("الكوديك", "Codec"), Lang.t("H.265 بياخد مساحة أقل", "H.265 takes less space"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Codec.entries.forEach { c -> Chip(c.label, codec == c) { codec = c } }
+        }
+
+        SectionTitle(Lang.t("جاهز للنشر", "Social presets"),
+            Lang.t("بيظبط المقاس والجودة مع بعض", "Sets the shape and the quality together"))
+        Presets.all.forEach { pr ->
+            val selected = presetId == pr.id
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                .background(if (selected) Surface2 else Surface1, RoundedCornerShape(8.dp))
+                .border(1.dp, if (selected) Accent else Color(0xFF262E39), RoundedCornerShape(8.dp))
+                .clickable {
+                    presetId = pr.id; codec = pr.codec
+                    quality = Quality(if (pr.shortSide == 2160) "4K" else "${pr.shortSide}p", pr.shortSide)
+                    vm.setAspect(pr.aspect)
+                }.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(pr.label, style = MaterialTheme.typography.bodyMedium, color = if (selected) Accent else OnDark)
+                Text(ltr("${pr.aspect.label} · ${if (pr.shortSide == 2160) "4K" else "${pr.shortSide}p"}"),
+                    style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
-        SectionTitle(Lang.t("الكوديك", "Codec"))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Codec.entries.forEach { c ->
-                Box(Modifier.background(if (codec == c) Accent else Surface2, RoundedCornerShape(16.dp))
-                    .clickable { codec = c }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text(c.label, style = MaterialTheme.typography.labelSmall, color = if (codec == c) Color.White else OnDark)
-                }
-            }
-        }
-        Text(Lang.t("الناتج: $w×$h · ${opts.bitrate(p.aspect) / 1_000_000} ميجابت/ث · AAC 192kbps",
-            "Output: $w×$h · ${opts.bitrate(p.aspect) / 1_000_000} Mbps · AAC 192kbps"),
-            style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(vertical = 8.dp))
-        if (p.mainDurationMs / 1000 > preset.maxSeconds)
-            Text(Lang.t("المدة أطول من حد المنصة (${preset.maxSeconds}ث).", "Longer than the platform limit (${preset.maxSeconds}s)."),
-                style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFB74D))
+
+        SectionTitle(Lang.t("الناتج", "Output"))
+        Text(ltr("$w×$h · ${String.format("%.1f", mbps)} Mbps · AAC ${opts.audioKbps}kbps · ${p.aspect.label}"),
+            style = MaterialTheme.typography.bodyMedium, color = Accent2, modifier = Modifier.padding(vertical = 4.dp))
+        Text(Lang.t("ده بالظبط المقاس اللى هيطلع فى الملف، مش تقدير.", "That is the exact size the file will have, not an estimate."),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
 
         if (vm.exportProgress >= 0) {
             SectionTitle(Lang.t("جارى التصدير", "Exporting"))
             LinearProgressIndicator(progress = { vm.exportProgress / 100f }, modifier = Modifier.fillMaxWidth())
-            Text("${vm.exportProgress}%", style = MaterialTheme.typography.labelSmall, color = OnDark)
-            RowButtons(Lang.t("إلغاء", "Cancel") to { vm.cancelExport() })
+            Text(ltr("${vm.exportProgress}%"), style = MaterialTheme.typography.labelSmall, color = OnDark)
+            BtnRow(Lang.t("إلغاء", "Cancel") to { vm.cancelExport() })
         } else {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp).background(Accent, RoundedCornerShape(10.dp))
-                .clickable(enabled = p.main.clips.isNotEmpty()) {
-                    val name = "montage_${System.currentTimeMillis()}.mp4"
-                    vm.startExport(opts, name)
-                }.padding(12.dp), contentAlignment = Alignment.Center) {
-                Text(Lang.t("ابدأ التصدير", "Start export"), color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Box(Modifier.padding(top = 12.dp)) {
+                Btn(Lang.t("ابدأ التصدير", "Start export"), Modifier.fillMaxWidth(), primary = true) {
+                    if (p.main.clips.isEmpty()) vm.message = Lang.t("أضف وسائط الأول", "Add media first")
+                    else vm.startExport(opts, "montage_${System.currentTimeMillis()}.mp4")
+                }
             }
         }
         vm.exportError?.let {
@@ -111,11 +136,10 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
             val f = File(path)
             Text(Lang.t("جاهز: ${f.name} (${f.length() / 1024 / 1024} ميجا)", "Ready: ${f.name} (${f.length() / 1024 / 1024} MB)"),
                 style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 8.dp))
-            RowButtons(
-                Lang.t("مشاركة", "Share") to { shareVideo(ctx, f) },
-                Lang.t("حفظ فى الاستوديو", "Save to gallery") to { saveToGallery(ctx, f) }
-            )
+            BtnRow(Lang.t("مشاركة", "Share") to { shareVideo(ctx, f) },
+                   Lang.t("حفظ فى الاستوديو", "Save to gallery") to { saveToGallery(ctx, f) })
         }
+        Box(Modifier.padding(20.dp))
     }
 }
 
