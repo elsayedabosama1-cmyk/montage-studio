@@ -123,6 +123,7 @@ class History(initial: Project, private val limit: Int = 100) {
         undo.addLast(current); if (undo.size > limit) undo.removeFirst()
         redo.clear(); current = next
     }
+    fun reset(p: Project) { undo.clear(); redo.clear(); current = p }
     fun undo(): Project { if (undo.isNotEmpty()) { redo.addLast(current); current = undo.removeLast() }; return current }
     fun redo(): Project { if (redo.isNotEmpty()) { undo.addLast(current); current = redo.removeLast() }; return current }
 }
