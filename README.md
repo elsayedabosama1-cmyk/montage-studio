@@ -4,14 +4,14 @@
 Personal Android video editor built from scratch in Kotlin + Jetpack Compose, shipped as a signed APK.
 
 - الحزمة (package): `studio.montage.app`
-- الإصدار: 0.9.0 (versionCode 1)
+- الإصدار: 0.9.2 (versionCode 3)
 - أقل إصدار مدعوم: Android 8.0 (API 26) — الهدف: API 34
-- الحجم: 8.4 ميجابايت
+- الحجم: 8.5 ميجابايت
 - لا يحتاج إنترنت، وكل المعالجة على الجهاز.
 
 ## التثبيت
 
-1. انقل ملف `MontageStudio-0.9.0-release.apk` إلى الموبايل.
+1. انقل ملف `MontageStudio-0.9.2-release.apk` إلى الموبايل.
 2. من الإعدادات اسمح بتثبيت التطبيقات من هذا المصدر (Install unknown apps).
 3. افتح الملف وثبّت.
 
@@ -27,7 +27,10 @@ Personal Android video editor built from scratch in Kotlin + Jetpack Compose, sh
 قص عند المؤشر، قص بداية/نهاية المقطع، ترتيب، تكرار، حذف، سرعة 0.25×–4×، صوت 0–200%، ظهور واختفاء، تكبير/تحريك الإطار، كتم وقفل لكل مسار، ومدة تلاشى عند القطع.
 
 ### المعاينة
-مشغل حقيقى (Media3 ExoPlayer) بيشغّل المقاطع بعد القص، وبيطبق تأثير الألوان مباشرة، والنصوص والترجمات بتظهر فى وقتها.
+مشغل حقيقى (Media3 ExoPlayer) بيشغّل المقاطع بعد القص، وسطح العرض بياخد شكل النسبة المختارة.
+التكبير والتأطير والظهور والاختفاء والتلاشى عند القطع والملصقات والعلامة المائية والنصوص بحركتها كلها بتظهر على المعاينة،
+فتعديل اللون والتأطير له أثر مرئى قبل التصدير. تعديل اللون بيتطبق عند سيب السلايدر (مش مع كل حركة)،
+ولو الجهاز مش قادر يعرضه فى المعاينة بيقول كده، والتصدير بيطبقه على الملف فى كل الأحوال.
 
 ### الألوان
 السطوع، التباين، التشبع، التعريض، حرارة اللون، الصبغة، الإضاءات، الظلال، الحدة، الضبابية، التظليل الحافى، وتدريج ألوان ثلاثى (ظلال/إضاءات RGB). 6 إعدادات جاهزة، وحفظ أى إعداد فى الهوية البصرية لإعادة استخدامه. كله فى تمريرة GLSL واحدة، مستخدمة فى المعاينة والتصدير.
@@ -51,11 +54,19 @@ Personal Android video editor built from scratch in Kotlin + Jetpack Compose, sh
 شعار/علامة مائية (تطبيق تلقائى + شفافية)، ألوان الهوية، مقدمة وخاتمة، مكتبة مؤثرات صوتية، وألوان محفوظة.
 
 ### التصدير
-Media3 Transformer: H.264 أو H.265 + AAC 192kbps، دقة 720/1080/1440/2160، معدل بت تلقائى حسب الدقة، قص وسرعة وتأطير وألوان ونصوص وعلامة مائية، ومسارات صوت متعددة. فيه شريط تقدم وإلغاء، ومشاركة، وحفظ فى الاستوديو (أندرويد 10+).
+Media3 Transformer: H.264 أو H.265 + AAC 192kbps، وسلّم جودة ظاهر قبل التصدير: **تلقائى، 360p، 480p، 720p، 1080p، 4K**.
+كل اختيار بيعرض المقاس بالبكسل ومعدل البت اللى هيتكتب فى الملف، والأرقام دى بتطلع من نفس الدالة اللى بتظبط الإنكودر. معدل بت تلقائى حسب الدقة، قص وسرعة وتأطير وألوان ونصوص وعلامة مائية، ومسارات صوت متعددة. فيه شريط تقدم وإلغاء، ومشاركة، وحفظ فى الاستوديو (أندرويد 10+).
 10 إعدادات جاهزة للنشر: Reels، TikTok، Shorts، YouTube 1080p، YouTube 4K، Facebook، مربع، X، WhatsApp Status، سينمائى 21:9.
 
 ### الواجهة
 عربية أولاً مع اتجاه RTL كامل، ووضع داكن/فاتح، وتبديل اللغة عربى/إنجليزى.
+كل زرار عنصر Material حقيقى بارتفاع 48 نقطة على الأقل وبتأثير ضغط، ومكتوب عليه اسمه.
+فيه شريط بيقول دايماً المقطع المحدد، وأى ضغطة بترد بجملة عربية: يا إما اتعمل إيه، يا إما محتاجة إيه.
+الأرقام والأكواد الزمنية معزولة LTR فمش بتتقلب داخل النص العربى.
+
+### فحص الأزرار (شاشة تشخيص)
+من الشاشة الرئيسية (✓) أو من الإعدادات: بتسرد كل زرار فى التطبيق وحالته (شغال / محتاج خطوة / على الجهاز / مش موجود)،
+وبتقدر تشغّل كل معالجات الأزرار على المشروع المفتوح وتشوف نتيجة كل واحد فيهم فعلاً. وبتعرض كمان آخر ٣ أخطاء لو حصلت.
 
 ## الميزات المؤجلة
 
@@ -74,6 +85,7 @@ Media3 Transformer: H.264 أو H.265 + AAC 192kbps، دقة 720/1080/1440/2160،
 | مدة انتقال مختلفة لكل قطع | جزئى | فيه مدة تلاشى عامة + ظهور/اختفاء لكل مقطع، لكن مش لكل قطع على حدة |
 | مسار صوت إضافى من الواجهة | جزئى | الموديل بيدعم مسارات متعددة، والواجهة بتضيف للمسار الأول |
 | تصغير الكود (R8) | متعمد إيقافه | مفيش اختبار على جهاز، وقاعدة keep غلط أسوأ من APK أكبر |
+| مقاس ملف التصدير الحقيقى | لم يتم التحقق | الأرقام مضمونة بالكود والتستات، لكن إنتاج MP4 وقراءة مقاسه محتاج جهاز |
 | اختبار على جهاز حقيقى | لم يتم | مفيش جهاز أو محاكى فى بيئة البناء |
 
 ## البناء من المصدر
@@ -113,4 +125,4 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 A personal Android video editor: multi-track timeline, real ExoPlayer preview, colour grading in one GLSL pass, text and captions, audio tracks, on-device beat/silence/hook analysis with smart cut, beat sync and face-based auto framing, fast-edit wizard with 10 templates, brand kit, 10 social export presets, and export through Media3 Transformer (H.264/H.265 + AAC, 720p–4K).
 
-34 JVM unit tests pass. The APK is built and signature-verified, but **nothing has been run on a physical device yet** — there was no device or emulator in the build environment. Deferred items and their reasons are listed above. No FFmpeg, so no GPL/LGPL obligations.
+58 JVM unit tests pass. The APK is built and signature-verified, but **nothing has been run on a physical device yet** — there was no device or emulator in the build environment. Deferred items and their reasons are listed above. No FFmpeg, so no GPL/LGPL obligations.
