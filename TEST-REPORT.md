@@ -1,4 +1,4 @@
-# تقرير الاختبار — MONTAGE STUDIO 0.9.3
+# تقرير الاختبار — MONTAGE STUDIO 0.9.4
 
 ## ملخص
 
@@ -31,7 +31,7 @@ outputSizeFollowsAspect, bitrateScalesWithResolutionAndCodec, presetsAreWellForm
 brandKitRoundTrips, overlayClipSplitUsesItsOwnStart, trackAddRemoveAndMute,
 moveToTimeKeepsClamp, captionsNeverOverlapSilence, reviewCatchesTextPastEnd, srtIgnoresGarbage
 
-### EditActionsTest (12) — جديد فى 0.9.3
+### EditActionsTest (12) — جديد فى 0.9.4
 كل زرار منفصل بيتجرّب مرتين: مرة على مشروع فيه مقاطع وتحديد، ومرة على مشروع فاضى.
 
 everyIdHasAHandler, everyIdExplainsItselfOnAnEmptyProject, splitAtPlayheadProducesTwoClips,
@@ -41,14 +41,14 @@ colourResetReturnsToNeutral, labelsExistForEveryId
 
 القاعدة اللى بتفرضها: **مفيش زرار يسكت**. لو مش قادر ينفّذ، لازم يرجع رسالة بتقول محتاج إيه.
 
-### WiringTest (6) — جديد فى 0.9.3
+### WiringTest (6) — جديد فى 0.9.4
 inventoryIsSubstantial, withEverythingPresentMostControlsAreWired,
 missingInputsAreReportedAsNeedingAStepNotAsBroken, deferredFeaturesAreNamedHonestly,
 everyScreenHasAControl, discreteActionIdsMatchTheReport
 
 بتمنع إن شاشة "فحص الأزرار" تدّعى إن زرار شغال من غير ما يكون له معالج فعلى.
 
-### ExportQualityTest (6) — جديد فى 0.9.3
+### ExportQualityTest (6) — جديد فى 0.9.4
 portraitSizesAreExact, landscapeAndSquareSizesAreExact, everyRungAndShapeIsEncodable,
 bitrateFollowsResolution, hevcUsesLessBitrateThanH264, everyPresetIsARealResolution
 
@@ -77,12 +77,12 @@ bitrateFollowsResolution, hevcUsesLessBitrateThanH264, everyPresetIsARealResolut
 ## التحقق من الـ APK
 
 ```
-package: name='studio.montage.app' versionCode='4' versionName='0.9.3'
+package: name='studio.montage.app' versionCode='5' versionName='0.9.4'
 sdkVersion:'26'  targetSdkVersion:'34'
 Signer #1 certificate DN: CN=Montage Studio, OU=Personal, O=Montage Studio, L=Cairo, C=EG
 Signer #1 certificate SHA-256 digest: c5965f4626f96116aaf5d826e7100367a65765cb035ec068a3d7455cade68dc8
-size = 8,910,123 bytes (8.5 MB)
-sha256(MontageStudio-0.9.3-release.apk) = fe43469cd9e795dceb59d01cb27aead974e455882c99dbff7196638529c3c5d4
+size = 8,911,539 bytes (8.5 MB)
+sha256(MontageStudio-0.9.4-release.apk) = 81d025462e59f250f860bad6580464dbd11773e446afc7af60206bab663bc986
 ```
 
 نفس بصمة الشهادة بتاعة 0.9.0، فالتحديث بيتثبّت فوق النسخة المثبتة بدون حذف.
@@ -99,3 +99,36 @@ sha256(MontageStudio-0.9.3-release.apk) = fe43469cd9e795dceb59d01cb27aead974e455
 8. تصدير 720p ← قارن مقاس الملف الناتج مع 1280×720 (رأسى: 720×1280). **ده البند اللى لسه محتاج جهاز.**
 9. تصدير 4K ← نفس المقارنة.
 10. ملصق + علامة مائية + نص ← تصدير ← التأكد إنهم ظاهرين فى الملف.
+
+## فحص التصدير على الجهاز (جديد فى 0.9.4)
+
+شاشة "فحص الأزرار" بتبدأ بزر واحد: **اختبر التصدير الحقيقى**. الزر بيعمل الآتى بالكامل على الجهاز،
+من غير إنترنت (التطبيق أصلاً مفيهوش إذن إنترنت) ومن غير أى إعداد أو إذن إضافى:
+
+1. بيرسم صورة اختبار 1080×1920 ويكتبها فى الكاش.
+2. بيعمل منها مشروع صغير مدته ثانيتين.
+3. بيصدّره فعلياً عبر Media3 Transformer ست مرات: تلقائى، 360p، 480p، 720p، 1080p، 4K.
+4. بيكرر التصدير لكل الـ10 إعدادات الجاهزة بالاسم، كل واحد بنسبته.
+5. بيقرا مقاس كل ملف ناتج بـMediaMetadataRetriever (العرض والارتفاع والمدة والبتريت والحجم).
+6. بيقارن المتوقع بالفعلى، وبيعلّم كل سطر ✓ أو ✗.
+7. زر "مشاركة التقرير" بيفتح شيت المشاركة بتاع أندرويد بتقرير نصى (وبيرفق الملف كمان).
+
+### شكل التقرير المتوقع
+
+```
+MONTAGE STUDIO — تقرير فحص التصدير
+الإصدار: 0.9.4 (5)
+الجهاز: Android 14 · samsung SM-A546E
+التاريخ: 2025-01-14 21:05
+عدد الفحوص: 16 · ناجح: 16 · فاشل: 0
+----
+OK   | تلقائى / Auto | متوقع 1080×1920 | فعلى 1080×1920 | مدة 2000ms · 9123 kbps · 421 KB
+OK   | 360p | متوقع 360×640 | فعلى 360×640 | مدة 2000ms · 1024 kbps · 48 KB
+...
+OK   | Instagram Reels | متوقع 1080×1920 | فعلى 1080×1920 | مدة 2000ms · 9123 kbps · 421 KB
+----
+نهاية التقرير
+```
+
+السطر المهم هو المقارنة: **متوقع / فعلى**. لو الاتنين متساويين فى كل الـ16 سطر، يبقى المقاس المضبوط فعلاً
+بيوصل للملف. أى سطر ✗ معناه إن الجودة دى محتاجة تعديل، والتقرير بيقول هى إيه.

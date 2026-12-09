@@ -4,14 +4,14 @@
 Personal Android video editor built from scratch in Kotlin + Jetpack Compose, shipped as a signed APK.
 
 - الحزمة (package): `studio.montage.app`
-- الإصدار: 0.9.3 (versionCode 4)
+- الإصدار: 0.9.4 (versionCode 5)
 - أقل إصدار مدعوم: Android 8.0 (API 26) — الهدف: API 34
 - الحجم: 8.5 ميجابايت
 - لا يحتاج إنترنت، وكل المعالجة على الجهاز.
 
 ## التثبيت
 
-1. انقل ملف `MontageStudio-0.9.3-release.apk` إلى الموبايل.
+1. انقل ملف `MontageStudio-0.9.4-release.apk` إلى الموبايل.
 2. من الإعدادات اسمح بتثبيت التطبيقات من هذا المصدر (Install unknown apps).
 3. افتح الملف وثبّت.
 

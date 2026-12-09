@@ -1,5 +1,7 @@
 package studio.montage.app.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,19 +24,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.Column as ColumnLayout
+import androidx.core.content.FileProvider
+import java.io.File
 
 /**
  * The control check screen.
  *
- * It lists every control in the app with what it actually does right now, and it can run every
- * button handler against the open project and report the real outcome of each one. This is the
- * screen that answers "does this button do anything?" without a phone in someone's hand.
+ * The first thing on it is the real export check: it exports a generated clip on this device at
+ * every quality and every named preset, measures the finished files, and shares the result. That is
+ * the only way to prove the output dimensions without a computer. Below it is the full inventory of
+ * controls and what each one does right now.
  */
 @Composable
 fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
+    val ctx = LocalContext.current
     val p = vm.project
     var results by remember { mutableStateOf<List<Pair<String, Pair<Boolean, String>>>?>(null) }
     val controls = Wiring.inventory(
@@ -46,6 +52,7 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
         hasBrandLogo = vm.brand.logoUri != null
     )
     val counts = Status.entries.associateWith { st -> controls.count { it.status == st } }
+    val total = 6 + studio.montage.app.media.Presets.all.size
 
     Column(Modifier.fillMaxSize().background(Bg)) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -54,6 +61,49 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
                 color = Accent, modifier = Modifier.padding(start = 10.dp))
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp)) {
+
+            // ---------- 1. the real export check, first thing on the screen ----------
+            item {
+                SectionTitle(Lang.t("فحص التصدير الحقيقى", "Real export check"),
+                    Lang.t("بيصدّر مقطع اختبار على الجهاز وبيقيس مقاس كل ملف ناتج — من غير نت ومن غير أى إعداد",
+                        "Exports a test clip on this device and measures each finished file — no internet, no setup"))
+                Btn(
+                    if (vm.selfCheckBusy) Lang.t("بيتصدّر… ${vm.selfCheckRows.size} من $total", "Exporting… ${vm.selfCheckRows.size} of $total")
+                    else Lang.t("اختبر التصدير الحقيقى", "Run the real export check"),
+                    Modifier.fillMaxWidth(), primary = true
+                ) { vm.runExportSelfCheck() }
+
+                if (vm.selfCheckRows.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Lang.t("${vm.selfCheckRows.count { it.ok }} مطابق من ${vm.selfCheckRows.size}",
+                            "${vm.selfCheckRows.count { it.ok }} match of ${vm.selfCheckRows.size}"),
+                            style = MaterialTheme.typography.bodyMedium, color = Accent2, modifier = Modifier.weight(1f))
+                        if (vm.selfCheckDone) {
+                            Btn(Lang.t("مشاركة التقرير", "Share report"), primary = true) {
+                                shareReport(ctx, vm.selfCheckReport())
+                            }
+                        }
+                    }
+                    vm.selfCheckRows.forEach { r ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(if (r.ok) "✓" else "✗", color = if (r.ok) Accent2 else Color(0xFFFF5C5C), fontSize = 12.sp)
+                            Column(Modifier.padding(start = 6.dp)) {
+                                Text("${r.label} · ${Lang.t("متوقع", "expected")} ${r.expected} · ${Lang.t("الفعلى", "actual")} ${r.measured}",
+                                    style = MaterialTheme.typography.labelSmall, color = OnDark)
+                                if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.labelSmall, color = Muted)
+                            }
+                        }
+                    }
+                    if (vm.selfCheckDone) {
+                        Btn(Lang.t("مشاركة التقرير كامل", "Share the full report"), Modifier.fillMaxWidth()) {
+                            shareReport(ctx, vm.selfCheckReport())
+                        }
+                    }
+                }
+                Sep()
+            }
+
+            // ---------- 2. summary ----------
             item {
                 Text(Lang.t("${controls.count { it.status == Status.WIRED || it.status == Status.DEVICE }} من ${controls.size} زرار بيشتغلوا فعلاً. الباقى محتاج خطوة منك، ومكتوب هى إيه.",
                     "${controls.count { it.status == Status.WIRED || it.status == Status.DEVICE }} of ${controls.size} controls really do something. The rest need one step from you, and it is written next to them."),
@@ -68,36 +118,8 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
                 }
                 Btn(
                     Lang.t("شغّل كل الأزرار على المشروع الحالى", "Run every button on the current project"),
-                    Modifier.fillMaxWidth(), primary = true
+                    Modifier.fillMaxWidth()
                 ) { results = vm.selfTest() }
-                SectionTitle(Lang.t("فحص التصدير الحقيقى", "Real export check"),
-                    Lang.t("بيصدّر مقطع اختبار على الجهاز وبيقيس مقاس كل ملف ناتج، لكل جودة ولكل إعداد جاهز",
-                        "Exports a test clip on the device and measures each finished file, for every quality and preset"))
-                Btn(
-                    if (vm.selfCheckBusy) Lang.t("بيتصدّر…", "Exporting…")
-                    else Lang.t("اختبر التصدير الحقيقى", "Run the real export check"),
-                    Modifier.fillMaxWidth(), primary = true
-                ) { vm.runExportSelfCheck() }
-                if (vm.selfCheckRows.isNotEmpty()) {
-                    Text(Lang.t("${vm.selfCheckRows.count { it.ok }} مطابق من ${vm.selfCheckRows.size}",
-                        "${vm.selfCheckRows.count { it.ok }} match of ${vm.selfCheckRows.size}"),
-                        style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 6.dp))
-                    vm.selfCheckRows.forEach { r ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                            Text(if (r.ok) "✓" else "✗", color = if (r.ok) Accent2 else Color(0xFFFF5C5C), fontSize = 12.sp)
-                            Column(Modifier.padding(start = 6.dp)) {
-                                Text("${r.label}  ·  ${Lang.t("متوقع", "expected")} ${r.expected}  ·  ${Lang.t("الفعلى", "actual")} ${r.measured}",
-                                    style = MaterialTheme.typography.labelSmall, color = OnDark)
-                                if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.labelSmall, color = Muted)
-                            }
-                        }
-                    }
-                    if (vm.selfCheckDone) {
-                        Text(vm.selfCheckReport(), style = MaterialTheme.typography.labelSmall, color = Muted,
-                            modifier = Modifier.padding(top = 6.dp))
-                    }
-                    Sep()
-                }
                 results?.let { list ->
                     Text(Lang.t("نتيجة التشغيل الفعلى:", "Result of actually running them:"),
                         style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 8.dp))
@@ -110,6 +132,8 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
                     Sep()
                 }
             }
+
+            // ---------- 3. inventory ----------
             val screens = controls.map { it.screen }.distinct()
             screens.forEach { screen ->
                 item { SectionTitle(screen) }
@@ -124,6 +148,23 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
             item { Box(Modifier.padding(20.dp)) }
         }
     }
+}
+
+/** Shares the report through the system share sheet, as text and as a file. */
+private fun shareReport(ctx: Context, text: String) {
+    try {
+        val f = File(ctx.cacheDir, "montage-export-check.txt")
+        f.writeText(text)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+        val i = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "MONTAGE STUDIO — تقرير فحص التصدير")
+            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(Intent.createChooser(i, "مشاركة تقرير الفحص"))
+    } catch (_: Exception) {}
 }
 
 @Composable

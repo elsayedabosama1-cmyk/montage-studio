@@ -155,15 +155,21 @@ object SelfCheck {
         return rows
     }
 
-    /** Plain text version of the report, for sharing. */
-    fun report(rows: List<CheckRow>, device: String): String = buildString {
+    /**
+     * The shareable report. Fixed shape on purpose: one line per check, expected then actual, so the
+     * numbers can be compared at a glance.
+     */
+    fun report(rows: List<CheckRow>, device: String, appVersion: String): String = buildString {
         appendLine("MONTAGE STUDIO — تقرير فحص التصدير")
-        appendLine(device)
-        appendLine()
+        appendLine("الإصدار: $appVersion")
+        appendLine("الجهاز: $device")
+        appendLine("التاريخ: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}")
+        appendLine("عدد الفحوص: ${rows.size} · ناجح: ${rows.count { it.ok }} · فاشل: ${rows.count { !it.ok }}")
+        appendLine("----")
         for (r in rows) {
-            appendLine("${if (r.ok) "OK  " else "FAIL"}  ${r.label}  →  متوقع ${r.expected}  /  المقاس الفعلى ${r.measured}  (${r.note})")
+            appendLine("${if (r.ok) "OK  " else "FAIL"} | ${r.label} | متوقع ${r.expected} | فعلى ${r.measured} | ${r.note}")
         }
-        appendLine()
-        appendLine("عدد الناجح: ${rows.count { it.ok }} من ${rows.size}")
+        appendLine("----")
+        appendLine("نهاية التقرير")
     }
 }

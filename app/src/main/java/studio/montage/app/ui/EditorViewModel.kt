@@ -526,8 +526,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun selfCheckReport(): String =
-        SelfCheck.report(selfCheckRows, "Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+    fun selfCheckReport(): String {
+        val ctx = getApplication<Application>()
+        val vn = try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
+        } catch (e: Exception) { "?" }
+        return SelfCheck.report(selfCheckRows,
+            "Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            vn)
+    }
 
     override fun onCleared() {
         super.onCleared()
