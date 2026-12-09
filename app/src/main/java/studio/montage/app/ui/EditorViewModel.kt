@@ -504,6 +504,31 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (wasPlaying) try { player.play() } catch (_: Exception) {}
     }
 
+    // ---------- export self-check ----------
+    var selfCheckRows by mutableStateOf<List<CheckRow>>(emptyList())
+    var selfCheckBusy by mutableStateOf(false)
+    var selfCheckDone by mutableStateOf(false)
+
+    /** Exports a generated clip at every quality and records the real dimensions of each file. */
+    fun runExportSelfCheck() {
+        if (selfCheckBusy) return
+        viewModelScope.launch {
+            selfCheckBusy = true; selfCheckDone = false; selfCheckRows = emptyList()
+            try {
+                SelfCheck.run(getApplication(), Aspect.R9x16) { row -> selfCheckRows = selfCheckRows + row }
+                message = Lang.t("فحص التصدير خلص: ${selfCheckRows.count { it.ok }} من ${selfCheckRows.size} مطابق",
+                    "Export check done: ${selfCheckRows.count { it.ok }} of ${selfCheckRows.size} match")
+            } catch (e: Exception) {
+                message = Lang.t("فحص التصدير وقف: ${e.message}", "Export check stopped: ${e.message}")
+            } finally {
+                selfCheckBusy = false; selfCheckDone = true
+            }
+        }
+    }
+
+    fun selfCheckReport(): String =
+        SelfCheck.report(selfCheckRows, "Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+
     override fun onCleared() {
         super.onCleared()
         saveJob?.cancel()

@@ -1,4 +1,4 @@
-# تقرير الاختبار — MONTAGE STUDIO 0.9.2
+# تقرير الاختبار — MONTAGE STUDIO 0.9.3
 
 ## ملخص
 
@@ -31,7 +31,7 @@ outputSizeFollowsAspect, bitrateScalesWithResolutionAndCodec, presetsAreWellForm
 brandKitRoundTrips, overlayClipSplitUsesItsOwnStart, trackAddRemoveAndMute,
 moveToTimeKeepsClamp, captionsNeverOverlapSilence, reviewCatchesTextPastEnd, srtIgnoresGarbage
 
-### EditActionsTest (12) — جديد فى 0.9.2
+### EditActionsTest (12) — جديد فى 0.9.3
 كل زرار منفصل بيتجرّب مرتين: مرة على مشروع فيه مقاطع وتحديد، ومرة على مشروع فاضى.
 
 everyIdHasAHandler, everyIdExplainsItselfOnAnEmptyProject, splitAtPlayheadProducesTwoClips,
@@ -41,14 +41,14 @@ colourResetReturnsToNeutral, labelsExistForEveryId
 
 القاعدة اللى بتفرضها: **مفيش زرار يسكت**. لو مش قادر ينفّذ، لازم يرجع رسالة بتقول محتاج إيه.
 
-### WiringTest (6) — جديد فى 0.9.2
+### WiringTest (6) — جديد فى 0.9.3
 inventoryIsSubstantial, withEverythingPresentMostControlsAreWired,
 missingInputsAreReportedAsNeedingAStepNotAsBroken, deferredFeaturesAreNamedHonestly,
 everyScreenHasAControl, discreteActionIdsMatchTheReport
 
 بتمنع إن شاشة "فحص الأزرار" تدّعى إن زرار شغال من غير ما يكون له معالج فعلى.
 
-### ExportQualityTest (6) — جديد فى 0.9.2
+### ExportQualityTest (6) — جديد فى 0.9.3
 portraitSizesAreExact, landscapeAndSquareSizesAreExact, everyRungAndShapeIsEncodable,
 bitrateFollowsResolution, hevcUsesLessBitrateThanH264, everyPresetIsARealResolution
 
@@ -77,12 +77,12 @@ bitrateFollowsResolution, hevcUsesLessBitrateThanH264, everyPresetIsARealResolut
 ## التحقق من الـ APK
 
 ```
-package: name='studio.montage.app' versionCode='3' versionName='0.9.2'
+package: name='studio.montage.app' versionCode='4' versionName='0.9.3'
 sdkVersion:'26'  targetSdkVersion:'34'
 Signer #1 certificate DN: CN=Montage Studio, OU=Personal, O=Montage Studio, L=Cairo, C=EG
 Signer #1 certificate SHA-256 digest: c5965f4626f96116aaf5d826e7100367a65765cb035ec068a3d7455cade68dc8
-size = 8,899,659 bytes (8.5 MB)
-sha256(MontageStudio-0.9.2-release.apk) = 467efdfae75f1e7d5543ad0d02ebfcf12f8d4f499fe07af76a761a400f8584c5
+size = 8,910,123 bytes (8.5 MB)
+sha256(MontageStudio-0.9.3-release.apk) = fe43469cd9e795dceb59d01cb27aead974e455882c99dbff7196638529c3c5d4
 ```
 
 نفس بصمة الشهادة بتاعة 0.9.0، فالتحديث بيتثبّت فوق النسخة المثبتة بدون حذف.

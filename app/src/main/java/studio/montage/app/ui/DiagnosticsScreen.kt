@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Column as ColumnLayout
 
 /**
  * The control check screen.
@@ -69,6 +70,34 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
                     Lang.t("شغّل كل الأزرار على المشروع الحالى", "Run every button on the current project"),
                     Modifier.fillMaxWidth(), primary = true
                 ) { results = vm.selfTest() }
+                SectionTitle(Lang.t("فحص التصدير الحقيقى", "Real export check"),
+                    Lang.t("بيصدّر مقطع اختبار على الجهاز وبيقيس مقاس كل ملف ناتج، لكل جودة ولكل إعداد جاهز",
+                        "Exports a test clip on the device and measures each finished file, for every quality and preset"))
+                Btn(
+                    if (vm.selfCheckBusy) Lang.t("بيتصدّر…", "Exporting…")
+                    else Lang.t("اختبر التصدير الحقيقى", "Run the real export check"),
+                    Modifier.fillMaxWidth(), primary = true
+                ) { vm.runExportSelfCheck() }
+                if (vm.selfCheckRows.isNotEmpty()) {
+                    Text(Lang.t("${vm.selfCheckRows.count { it.ok }} مطابق من ${vm.selfCheckRows.size}",
+                        "${vm.selfCheckRows.count { it.ok }} match of ${vm.selfCheckRows.size}"),
+                        style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 6.dp))
+                    vm.selfCheckRows.forEach { r ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(if (r.ok) "✓" else "✗", color = if (r.ok) Accent2 else Color(0xFFFF5C5C), fontSize = 12.sp)
+                            Column(Modifier.padding(start = 6.dp)) {
+                                Text("${r.label}  ·  ${Lang.t("متوقع", "expected")} ${r.expected}  ·  ${Lang.t("الفعلى", "actual")} ${r.measured}",
+                                    style = MaterialTheme.typography.labelSmall, color = OnDark)
+                                if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.labelSmall, color = Muted)
+                            }
+                        }
+                    }
+                    if (vm.selfCheckDone) {
+                        Text(vm.selfCheckReport(), style = MaterialTheme.typography.labelSmall, color = Muted,
+                            modifier = Modifier.padding(top = 6.dp))
+                    }
+                    Sep()
+                }
                 results?.let { list ->
                     Text(Lang.t("نتيجة التشغيل الفعلى:", "Result of actually running them:"),
                         style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 8.dp))
