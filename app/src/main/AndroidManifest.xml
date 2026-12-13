@@ -12,7 +12,7 @@
         android:label="Montage Studio"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Montage"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:largeHeap="true"
         android:supportsRtl="true">
         <activity
