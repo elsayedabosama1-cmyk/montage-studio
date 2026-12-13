@@ -21,6 +21,10 @@ android {
     }
 
     signingConfigs {
+        // Fixed key for TEST builds only, so a newer test APK installs over an older one and keeps projects.
+        getByName("debug") {
+            storeFile = file("test-signing.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
         if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
