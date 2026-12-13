@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -23,6 +24,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -178,9 +183,24 @@ fun SliderRow(
 
 @Composable
 fun SectionTitle(text: String, hint: String? = null) {
+    var open by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 12.dp, bottom = 2.dp)) {
-        Text(text, style = MaterialTheme.typography.titleSmall, color = Accent)
-        if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = Muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.titleSmall, color = Accent)
+            if (hint != null) {
+                // a small info dot, not a wall of text: tap it for the two-line explanation
+                androidx.compose.material3.IconButton(
+                    onClick = { open = !open },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Text("ⓘ", color = if (open) Accent2 else Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        if (hint != null && open) {
+            Text(hint, style = MaterialTheme.typography.labelSmall, color = OnDark,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+        }
     }
 }
 

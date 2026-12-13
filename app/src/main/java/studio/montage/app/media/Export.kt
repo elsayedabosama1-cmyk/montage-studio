@@ -179,10 +179,60 @@ object Exporter {
                 }
             } catch (_: Exception) {}
         }
+        // Per-cut transitions: the next clip's first frame is composited over the tail of this clip.
+        run {
+            val starts = p.mainStarts()
+            for (i in 0 until p.main.clips.size - 1) {
+                val c = p.main.clips[i]
+                if (c.transOut == Trans.NONE || c.transMs <= 0) continue
+                val next = p.main.clips[i + 1]
+                val bmp = firstFrame(ctx, next) ?: continue
+                val cutUs = (starts[i] + c.durationMs) * 1000
+                val durUs = c.transMs * 1000
+                overlays += CutTransition(bmp, cutUs - durUs, cutUs, c.transOut)
+            }
+        }
         if (overlays.isNotEmpty()) global += OverlayEffect(ImmutableList.copyOf(overlays))
 
         val comp = Composition.Builder(sequences).setEffects(Effects(emptyList(), global)).build()
         return comp to temps
+    }
+
+    /** The first frame of a clip, used as the incoming image of a transition. */
+    private fun firstFrame(ctx: Context, c: Clip): android.graphics.Bitmap? = try {
+        if (c.kind == MediaKind.IMAGE) {
+            ctx.contentResolver.openInputStream(Uri.parse(c.uri))?.use { android.graphics.BitmapFactory.decodeStream(it) }
+        } else {
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                r.setDataSource(ctx, Uri.parse(c.uri))
+                r.getFrameAtTime(c.inMs * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } finally { r.release() }
+        }
+    } catch (e: Exception) { null }
+
+    /**
+     * A transition rendered into the exported file: the incoming clip's first frame is drawn over
+     * the outgoing clip for [endUs] - [startUs], fading in (dissolve) or sliding in from the right.
+     */
+    class CutTransition(
+        frame: android.graphics.Bitmap,
+        private val startUs: Long,
+        private val endUs: Long,
+        private val type: String
+    ) : BitmapOverlay() {
+        private val full: android.graphics.Bitmap =
+            if (frame.width > 640) android.graphics.Bitmap.createScaledBitmap(
+                frame, 640, (frame.height * 640f / frame.width).toInt().coerceAtLeast(2), true) else frame
+
+        override fun getBitmap(presentationTimeUs: Long): android.graphics.Bitmap = full
+
+        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+            val prog = ((presentationTimeUs - startUs).toFloat() / (endUs - startUs).coerceAtLeast(1)).coerceIn(0f, 1f)
+            return if (type == Trans.SLIDE)
+                OverlaySettings.Builder().setBackgroundFrameAnchor((1f - prog) * 2f, 0f).build()
+            else OverlaySettings.Builder().setAlphaScale(prog).build()
+        }
     }
 
     private fun volumeProcessor(v: Float): ChannelMixingAudioProcessor {

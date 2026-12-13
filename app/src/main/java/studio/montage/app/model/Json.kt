@@ -10,13 +10,15 @@ object ProjectJson {
         put("speed", c.speed.toDouble()); put("vol", c.volume.toDouble()); put("fi", c.fadeInMs); put("fo", c.fadeOutMs)
         put("cx", c.cropX.toDouble()); put("cy", c.cropY.toDouble()); put("scale", c.scale.toDouble())
         put("px", c.posX.toDouble()); put("py", c.posY.toDouble()); put("rot", c.rotationDeg.toDouble()); put("mute", c.muted)
+        put("to", c.transOut); put("tm", c.transMs); put("fh", c.flipH); put("fv", c.flipV)
     }
     private fun clip(o: JSONObject) = Clip(
         o.getString("id"), o.getString("uri"), MediaKind.valueOf(o.getString("kind")), o.optString("name"),
         o.getLong("src"), o.getLong("in"), o.getLong("out"), o.optLong("start"),
         o.optDouble("speed", 1.0).toFloat(), o.optDouble("vol", 1.0).toFloat(), o.optLong("fi"), o.optLong("fo"),
         o.optDouble("cx", 0.5).toFloat(), o.optDouble("cy", 0.5).toFloat(), o.optDouble("scale", 1.0).toFloat(),
-        o.optDouble("px").toFloat(), o.optDouble("py").toFloat(), o.optDouble("rot").toFloat(), o.optBoolean("mute"))
+        o.optDouble("px").toFloat(), o.optDouble("py").toFloat(), o.optDouble("rot").toFloat(), o.optBoolean("mute"),
+        o.optString("to", Trans.NONE), o.optLong("tm"), o.optBoolean("fh"), o.optBoolean("fv"))
     private fun text(t: TextItem) = JSONObject().apply {
         put("id", t.id); put("text", t.text); put("s", t.startMs); put("e", t.endMs); put("size", t.sizeSp.toDouble())
         put("color", t.color); put("bg", t.bgColor); put("px", t.posX.toDouble()); put("py", t.posY.toDouble())

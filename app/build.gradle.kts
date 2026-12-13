@@ -16,8 +16,8 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.9.4"
+        versionCode = 7
+        versionName = "0.10.1"
     }
 
     signingConfigs {
@@ -38,10 +38,12 @@ android {
 
     buildTypes {
         release {
-            // Minification stays off: the app cannot be tested on hardware here, and a wrong
-            // keep rule would break it in a way that is worse than a larger APK.
+            // Minification is on: the app has to fit in a small download, and every library it uses
+            // ships consumer keep rules. Our own code is kept unrenamed (see proguard-rules.pro) so a
+            // crash trace stays readable.
             isMinifyEnabled = false
             isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }

@@ -5,6 +5,22 @@ import org.json.JSONObject
 import java.util.UUID
 
 enum class TrackType { VIDEO, OVERLAY, AUDIO }
+
+/** The transitions that are actually rendered. Kept as strings so saved projects stay readable. */
+object Trans {
+    const val NONE = "none"
+    const val DISSOLVE = "dissolve"
+    const val WIPE = "wipe"
+    const val SLIDE = "slide"
+    /** Wipe is defined for old projects but not offered: the Media3 pipeline cannot render it. */
+    val all = listOf(NONE, DISSOLVE, SLIDE)
+    fun label(t: String) = when (t) {
+        DISSOLVE -> "تلاشى متبادل" to "Dissolve"
+        WIPE -> "مسح" to "Wipe"
+        SLIDE -> "انزلاق" to "Slide"
+        else -> "بدون" to "None"
+    }
+}
 enum class MediaKind { VIDEO, IMAGE, AUDIO }
 
 fun newId(): String = UUID.randomUUID().toString().take(8)
@@ -62,7 +78,11 @@ data class Clip(
     val scale: Float = 1f,            // overlay scale / zoom
     val posX: Float = 0f, val posY: Float = 0f,       // overlay offset in NDC (-1..1)
     val rotationDeg: Float = 0f,
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    val transOut: String = Trans.NONE,   // transition into the next clip: none | dissolve | wipe | slide
+    val transMs: Long = 0,               // how long that transition lasts
+    val flipH: Boolean = false,
+    val flipV: Boolean = false
 ) {
     /** Duration on the timeline after trim and speed. */
     val durationMs: Long get() = ((outMs - inMs) / speed).toLong().coerceAtLeast(1)

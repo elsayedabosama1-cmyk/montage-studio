@@ -91,6 +91,30 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                         color = Muted, style = MaterialTheme.typography.bodyMedium)
                 }
 
+                // --- the transition out of this clip, drawn from the next clip's first frame ---
+                run {
+                    val c = cur
+                    val next = p.main.clips.getOrNull(idx + 1)
+                    if (c != null && next != null && c.transOut != studio.montage.app.model.Trans.NONE &&
+                        c.transMs > 0 && c.durationMs - localMs < c.transMs) {
+                        val frame = if (next.kind == studio.montage.app.model.MediaKind.IMAGE) rememberBitmap(next.uri)
+                                    else rememberFirstFrame(next.uri, next.inMs)
+                        if (frame != null) {
+                            val prog = (1f - ((c.durationMs - localMs).toFloat() / c.transMs)).coerceIn(0f, 1f)
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                val img = frame.asImageBitmap()
+                                val dst = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())
+                                if (c.transOut == studio.montage.app.model.Trans.SLIDE) {
+                                    val dx = ((1f - prog) * size.width).toInt()
+                                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset(dx, 0), dstSize = dst)
+                                } else {
+                                    drawImage(img, dstSize = dst, alpha = prog)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // --- stickers ---
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val w = constraints.maxWidth.toFloat()
@@ -177,6 +201,24 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 .background(Color(0x66000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
+}
+
+/** Grabs the first frame of a video clip once, off the main thread. */
+@Composable
+private fun rememberFirstFrame(uri: String, atMs: Long): Bitmap? {
+    val ctx = LocalContext.current
+    val state = produceState<Bitmap?>(initialValue = null, uri, atMs) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val r = android.media.MediaMetadataRetriever()
+                try {
+                    r.setDataSource(ctx, Uri.parse(uri))
+                    r.getFrameAtTime(atMs * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } finally { r.release() }
+            }.getOrNull()
+        }
+    }
+    return state.value
 }
 
 /** Decodes an image once per URI, off the main thread. */

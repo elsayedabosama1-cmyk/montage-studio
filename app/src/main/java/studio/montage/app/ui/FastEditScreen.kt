@@ -73,8 +73,9 @@ fun FastEditScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) 
             modifier = Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f).background(Accent, RoundedCornerShape(10.dp))
-                .clickable(enabled = picked.isNotEmpty()) {
-                    vm.fastEdit(picked, templateId, (targetSec * 1000).toLong(), title) { onDone() }
+                .clickable {
+                    if (picked.isEmpty()) vm.message = Lang.t("اختار فيديو أو صور الأول", "Pick video or photos first")
+                    else vm.fastEdit(picked, templateId, (targetSec * 1000).toLong(), title) { onDone() }
                 }.padding(12.dp)) {
                 Text(Lang.t("إنشاء المونتاج", "Create the cut"), color = androidx.compose.ui.graphics.Color.White,
                     style = MaterialTheme.typography.labelSmall)

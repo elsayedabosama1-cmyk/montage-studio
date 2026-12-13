@@ -43,7 +43,10 @@ fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit, onWatermark: () -> U
         BtnRow(Lang.t("إضافة وسائط", "Add media") to onAddMedia,
                Lang.t("علامة مائية", "Watermark") to onWatermark)
         BtnRow(Lang.t("حذف المقطع", "Delete") to { vm.runAction("deleteClip") },
-               Lang.t("نسخ المقطع", "Duplicate") to { vm.runAction("duplicateClip") })
+               Lang.t("تكرار المقطع", "Duplicate") to { vm.runAction("duplicateClip") })
+        BtnRow(Lang.t("نسخ المقطع", "Copy") to { vm.copySelected() },
+               Lang.t("لصق عند المؤشر", "Paste at playhead") to { vm.pasteClip() },
+               (if (sel?.muted == true) Lang.t("فتح الصوت", "Unmute") else Lang.t("كتم المقطع", "Mute")) to { vm.toggleClipMute() })
         BtnRow(Lang.t("لأعلى", "Up") to { vm.runAction("moveUp") },
                Lang.t("لأسفل", "Down") to { vm.runAction("moveDown") })
         Hint(Lang.t("أزرار التعديل بتشتغل على المقطع المحدد. اختار مقطع من القائمة تحت أو من الشريط الزمنى.",
@@ -85,7 +88,7 @@ fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit, onWatermark: () -> U
             SliderRow(Lang.t("السرعة", "Speed"), sel.speed, 0.25f..4f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(speed = v) } }, { vm.commitLive() },
                 fmt = { String.format("%.2fx", it) })
-            SliderRow(Lang.t("صوت المقطع", "Clip volume"), sel.volume, 0f..2f,
+            SliderRow(Lang.t("صوت المقطع المحدد", "Selected clip volume"), sel.volume, 0f..2f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(volume = v) } }, { vm.commitLive() },
                 fmt = { "${(it * 100).roundToInt()}%" })
             SliderRow(Lang.t("تكبير", "Zoom"), sel.scale, 1f..4f,
@@ -104,8 +107,21 @@ fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit, onWatermark: () -> U
                 { v -> vm.updateClipLive(sel.id) { it.copy(fadeOutMs = v.toLong()) } }, { vm.commitLive() },
                 fmt = { "${(it / 1000f * 10).roundToInt() / 10f}s" })
         }
-        SectionTitle(Lang.t("الانتقال بين المشاهد", "Transition at cuts"),
-            Lang.t("تلاشى للأسود عند كل وصلة", "Dip to black at every cut"))
+        if (sel != null) {
+            SectionTitle(Lang.t("انتقال المقطع اللى بعده", "Transition into the next clip"),
+                Lang.t("التلاشى بيخلط آخر المقطع مع أول إطار فى اللى بعده. الانزلاق بيدخّل الإطار من يمين الشاشة. الأول والآخر فى الفيديو مش بيتحطلهم انتقال. مش متاح 'مسح' لأن مسار التصدير الحالى مش بيرسمه.", 
+                    "Dissolve blends the end of this clip with the next clip's first frame. Slide brings that frame in from the right. The first and last clip cannot have one. Wipe is not offered because the current export pipeline cannot render it."))
+            BtnRow(Trans.all[0].let { Lang.t("بدون", "None") } to { vm.setTransition(sel.id, Trans.NONE, 0) },
+                   Lang.t("تلاشى", "Dissolve") to { vm.setTransition(sel.id, Trans.DISSOLVE, 400) },
+                   Lang.t("انزلاق", "Slide") to { vm.setTransition(sel.id, Trans.SLIDE, 400) })
+            if (sel.transOut != Trans.NONE) {
+                SliderRow(Lang.t("مدة الانتقال", "Transition length"), sel.transMs.toFloat(), 100f..1500f,
+                    { v -> vm.updateClipLive(sel.id) { it.copy(transMs = v.toLong()) } }, { vm.commitLive() },
+                    fmt = { "${it.toInt()}ms" })
+            }
+        }
+        SectionTitle(Lang.t("تلاشى للأسود", "Dip to black"),
+            Lang.t("تلاشى قصير للأسود عند كل وصلة، منفصل عن الانتقالات فوق", "A short fade to black at every cut, separate from the transitions above"))
         SliderRow(Lang.t("مدة التلاشى", "Dip duration"), p.transitionMs.toFloat(), 0f..1000f,
             { v -> vm.updateLive(p.copy(transitionMs = v.toLong())) }, { vm.commitLive() },
             fmt = { "${it.toInt()}ms" })

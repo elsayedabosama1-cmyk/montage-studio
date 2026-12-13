@@ -136,15 +136,20 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
             val f = File(path)
             Text(Lang.t("جاهز: ${f.name} (${f.length() / 1024 / 1024} ميجا)", "Ready: ${f.name} (${f.length() / 1024 / 1024} MB)"),
                 style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 8.dp))
-            BtnRow(Lang.t("مشاركة", "Share") to { shareVideo(ctx, f) },
-                   Lang.t("حفظ فى الاستوديو", "Save to gallery") to { saveToGallery(ctx, f) })
+            BtnRow(Lang.t("مشاركة", "Share") to {
+                if (!shareVideo(ctx, f)) vm.message = Lang.t("مش قادر أفتح قائمة المشاركة على الجهاز ده", "Could not open the share sheet on this device")
+            }, Lang.t("حفظ فى الاستوديو", "Save to gallery") to {
+                if (!saveToGallery(ctx, f)) vm.message = if (Build.VERSION.SDK_INT < 29)
+                    Lang.t("الحفظ فى الاستوديو محتاج أندرويد ١٠ أو أحدث. استخدم مشاركة", "Saving to the gallery needs Android 10 or newer. Use Share")
+                else Lang.t("مش قادر أحفظ الملف فى الاستوديو", "Could not save the file to the gallery")
+            })
         }
         Box(Modifier.padding(20.dp))
     }
 }
 
-fun shareVideo(ctx: Context, f: File) {
-    try {
+fun shareVideo(ctx: Context, f: File): Boolean {
+    return try {
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
         val i = Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
@@ -152,12 +157,13 @@ fun shareVideo(ctx: Context, f: File) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         ctx.startActivity(Intent.createChooser(i, "Share"))
-    } catch (_: Exception) {}
+        true
+    } catch (_: Exception) { false }
 }
 
-fun saveToGallery(ctx: Context, f: File) {
-    if (Build.VERSION.SDK_INT < 29) return
-    try {
+fun saveToGallery(ctx: Context, f: File): Boolean {
+    if (Build.VERSION.SDK_INT < 29) return false
+    return try {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, f.name)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -165,9 +171,10 @@ fun saveToGallery(ctx: Context, f: File) {
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val resolver = ctx.contentResolver
-        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
         resolver.openOutputStream(uri)?.use { out -> f.inputStream().use { it.copyTo(out) } }
         values.clear(); values.put(MediaStore.Video.Media.IS_PENDING, 0)
         resolver.update(uri, values, null, null)
-    } catch (_: Exception) {}
+        true
+    } catch (_: Exception) { false }
 }

@@ -112,7 +112,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun setAspect(a: Aspect) = commit(project.copy(aspect = a))
 
     fun addText(text: String, at: Long = playheadMs) {
-        if (text.isBlank()) return
+        if (text.isBlank()) { message = Lang.t("اكتب النص الأول", "Type the text first"); return }
         commit(Edit.addText(project, TextItem(text = text, startMs = at, endMs = at + 3000)))
     }
     fun updateTextLive(id: String, f: (TextItem) -> TextItem) { updateLive(Edit.updateText(project, id, f)) }
@@ -264,7 +264,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applySmartCut() {
-        val a = analysis ?: return
+        val a = analysis ?: run { message = Lang.t("اعمل تحليل المحتوى الأول", "Run the content analysis first"); return }
         if (a.silences.isEmpty()) { message = Lang.t("مفيش صمت يستاهل الحذف", "No silence worth cutting"); return }
         var p = project
         for (r in a.silences.sortedByDescending { it.startMs }) p = Edit.rippleDelete(p, r.startMs, r.endMs)
@@ -273,17 +273,18 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applyHookFirst() {
-        val a = analysis ?: return
-        val h = a.hook ?: return
+        val a = analysis ?: run { message = Lang.t("اعمل تحليل المحتوى الأول", "Run the content analysis first"); return }
+        val h = a.hook ?: run { message = Lang.t("التحليل ملقاش لحظة أقوى", "The analysis found no stronger moment"); return }
         val starts = project.mainStarts()
-        val idx = project.main.clips.indices.firstOrNull { h.startMs >= starts[it] && h.startMs < starts[it] + project.main.clips[it].durationMs } ?: return
+        val idx = project.main.clips.indices.firstOrNull { h.startMs >= starts[it] && h.startMs < starts[it] + project.main.clips[it].durationMs }
+            ?: run { message = Lang.t("مش لاقى اللحظة دى على المسار", "That moment is not on the track"); return }
         if (idx == 0) { message = Lang.t("أقوى لحظة فى أول مقطع بالفعل", "The strongest moment is already first"); return }
         commit(Edit.moveClip(project, project.main.clips[idx].id, 0))
         message = Lang.t("أقوى لحظة بقت فى البداية", "Moved the strongest moment to the start")
     }
 
     fun applyBeatSync() {
-        val a = analysis ?: return
+        val a = analysis ?: run { message = Lang.t("اعمل تحليل المحتوى الأول", "Run the content analysis first"); return }
         if (a.beats.isEmpty()) { message = Lang.t("مش لاقى إيقاع واضح", "No clear beat found"); return }
         var p = project
         for (i in 0 until p.main.clips.size - 1) {
@@ -502,6 +503,90 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (wasPlaying) try { player.play() } catch (_: Exception) {}
+    }
+
+    // ---------- timeline gestures: trim, transitions, waveform, freeze ----------
+    /** Live trim from a timeline handle; the undo step lands when the finger lifts. */
+    fun trimLive(id: String, startEdge: Boolean, value: Long) {
+        updateLive(if (startEdge) Edit.trimStart(project, id, value) else Edit.trimEnd(project, id, value))
+    }
+
+    /** Copy / paste: the clipboard holds one clip and pasting makes an independent copy. */
+    var clipboard by mutableStateOf<Clip?>(null)
+        private set
+
+    fun copySelected() {
+        val c = session().clip() ?: run { message = Lang.t("اختار مقطع الأول", "Select a clip first"); return }
+        clipboard = c
+        message = Lang.t("اتنسخ: ${c.name.ifBlank { "مقطع" }} — اضغط لصق عشان تحطه", "Copied: ${c.name.ifBlank { "clip" }} — tap Paste to place it")
+    }
+
+    fun pasteClip() {
+        val c = clipboard ?: run { message = Lang.t("مفيش حاجة منسوخة. اضغط نسخ على مقطع الأول", "Nothing copied yet. Tap Copy on a clip first"); return }
+        commit(Edit.paste(project, c, playheadMs, selectedClipId))
+        selectedClipId = project.main.clips.lastOrNull()?.id ?: selectedClipId
+        message = Lang.t("اتلزق نسخة جديدة عند المؤشر", "Pasted a new copy at the playhead")
+    }
+
+    fun toggleClipMute() {
+        val c = session().clip() ?: run { message = Lang.t("اختار مقطع الأول", "Select a clip first"); return }
+        commit(Edit.toggleClipMute(project, c.id))
+        message = if (!c.muted) Lang.t("اتكتم صوت المقطع ده", "This clip is muted") else Lang.t("اتفتح صوت المقطع ده", "This clip is unmuted")
+    }
+
+    fun setTransition(clipId: String, type: String, ms: Long) {
+        commit(Edit.setTransition(project, clipId, type, ms))
+        val (ar, en) = Trans.label(type)
+        message = if (type == Trans.NONE) Lang.t("اتشال الانتقال", "Transition removed")
+        else Lang.t("انتقال ${Lang.t(ar, en)} لمدة ${ms}ms", "${en} transition, ${ms}ms")
+    }
+
+    fun flipSelected(horizontal: Boolean) {
+        val id = selectedClipId ?: run { message = Lang.t("اختار مقطع الأول", "Select a clip first"); return }
+        commit(Edit.flip(project, id, horizontal))
+        message = if (horizontal) Lang.t("اتقلب أفقياً", "Flipped horizontally") else Lang.t("اتقلب رأسياً", "Flipped vertically")
+    }
+
+    fun rotateSelected(deltaDeg: Float) {
+        val id = selectedClipId ?: run { message = Lang.t("اختار مقطع الأول", "Select a clip first"); return }
+        val c = project.main.clips.firstOrNull { it.id == id } ?: run { message = Lang.t("اختار مقطع من المسار الرئيسى", "Select a main track clip"); return }
+        commit(Edit.rotate(project, id, (c.rotationDeg + deltaDeg) % 360f))
+        message = Lang.t("اتدوّر ${((c.rotationDeg + deltaDeg) % 360f).toInt()}°", "Rotated to ${((c.rotationDeg + deltaDeg) % 360f).toInt()}°")
+    }
+
+    /** Freeze frame: grabs the frame under the playhead as a picture and puts it after the clip. */
+    fun freezeFrame() {
+        val starts = project.mainStarts()
+        val idx = project.main.clips.indices.firstOrNull { playheadMs >= starts[it] && playheadMs < starts[it] + project.main.clips[it].durationMs }
+        if (idx == null) { message = Lang.t("حرّك المؤشر جوه مقطع الأول", "Move the playhead inside a clip first"); return }
+        val c = project.main.clips[idx]
+        viewModelScope.launch {
+            busy = Lang.t("بجمّد الإطار…", "Freezing the frame…")
+            val ctx = getApplication<Application>()
+            val file = withContext(Dispatchers.IO) { Frames.grab(ctx, Uri.parse(c.uri), playheadMs - starts[idx]) }
+            busy = null
+            if (file == null) { message = Lang.t("مش قادر أجمّد الإطار ده", "Could not grab that frame"); return@launch }
+            val still = Clip(uri = Uri.fromFile(file).toString(), kind = MediaKind.IMAGE, name = "freeze",
+                sourceDurationMs = 2000, outMs = 2000)
+            commit(Edit.insertAfter(project, c.id, still))
+            message = Lang.t("اتجمّد الإطار واتضاف كمقطع ٢ ثانية", "Frame frozen and added as a 2 second clip")
+        }
+    }
+
+    /** Waveform peaks per audio clip, filled in the background the first time the clip is seen. */
+    var wave by mutableStateOf<Map<String, FloatArray>>(emptyMap())
+    private val waveRequested = HashSet<String>()
+
+    fun ensureWaveform(c: Clip) {
+        if (c.kind != MediaKind.AUDIO && c.kind != MediaKind.VIDEO) return
+        if (wave.containsKey(c.id) || !waveRequested.add(c.id)) return
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val peaks = withContext(Dispatchers.IO) {
+                try { Waveform.peaks(ctx, Uri.parse(c.uri), c.inMs, c.outMs) } catch (e: Exception) { null }
+            }
+            if (peaks != null) wave = wave + (c.id to peaks)
+        }
     }
 
     // ---------- export self-check ----------

@@ -34,7 +34,7 @@ fun BrandScreen(vm: EditorViewModel, onBack: () -> Unit) {
         } catch (_: Exception) {}
     }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { take(uri); vm.updateBrand(b.copy(logoUri = uri.toString())) }
+        if (uri != null) { take(uri); vm.updateBrand(b.copy(logoUri = uri.toString())); vm.message = Lang.t("اتحفظ الشعار", "Logo saved") }
     }
     val sfxPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { take(uri); vm.updateBrand(b.copy(soundEffectUris = b.soundEffectUris + uri.toString())) }

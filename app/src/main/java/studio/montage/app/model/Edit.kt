@@ -79,6 +79,42 @@ object Edit {
 
     fun setSpeed(p: Project, clipId: String, speed: Float) = updateClip(p, clipId) { it.copy(speed = speed) }
 
+    /** Sets the transition that leads out of [clipId] into the next clip. */
+    fun setTransition(p: Project, clipId: String, type: String, ms: Long): Project = updateClip(p, clipId) {
+        val dur = if (type == Trans.NONE) 0L else ms.coerceIn(100, 2000)
+        it.copy(transOut = if (Trans.all.contains(type)) type else Trans.NONE, transMs = dur)
+    }
+
+    fun toggleClipMute(p: Project, clipId: String): Project = updateClip(p, clipId) { it.copy(muted = !it.muted) }
+
+    /** Drops a copy of [clip] at the playhead: main track goes after the selected clip, others land at [atMs]. */
+    fun paste(p: Project, clip: Clip, atMs: Long, afterClipId: String?): Project {
+        val copy = clip.copy(id = newId())
+        val onMain = p.main.clips.any { it.id == clip.id } || p.tracks.none { tr -> tr.clips.any { it.id == clip.id } }
+        return if (onMain) {
+            val anchor = afterClipId ?: p.main.clips.lastOrNull()?.id
+            if (anchor == null) addToMain(p, copy) else insertAfter(p, anchor, copy)
+        } else {
+            val track = p.tracks.firstOrNull { tr -> tr.clips.any { it.id == clip.id } } ?: p.main
+            addClip(p, track.id, copy.copy(startMs = atMs.coerceAtLeast(0)))
+        }
+    }
+
+    fun flip(p: Project, clipId: String, horizontal: Boolean) = updateClip(p, clipId) {
+        if (horizontal) it.copy(flipH = !it.flipH) else it.copy(flipV = !it.flipV)
+    }
+
+    fun rotate(p: Project, clipId: String, deg: Float) = updateClip(p, clipId) { it.copy(rotationDeg = deg) }
+
+    /** Inserts [clip] straight after [afterClipId] on the main track. */
+    fun insertAfter(p: Project, afterClipId: String, clip: Clip): Project {
+        val i = p.main.clips.indexOfFirst { it.id == afterClipId }
+        if (i < 0) return addToMain(p, clip)
+        return p.mapTrack(p.main.id) { tr ->
+            tr.copy(clips = tr.clips.toMutableList().apply { add(i + 1, clip) })
+        }
+    }
+
     fun addTrack(p: Project, type: TrackType) = p.copy(tracks = p.tracks + Track(type = type), modifiedAt = System.currentTimeMillis())
     fun removeTrack(p: Project, trackId: String): Project {
         val t = p.tracks.firstOrNull { it.id == trackId } ?: return p

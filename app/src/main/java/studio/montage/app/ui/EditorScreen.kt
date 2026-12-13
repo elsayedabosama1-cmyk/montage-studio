@@ -92,7 +92,7 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) 
 
         // ---------- master volume ----------
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Lang.t("الصوت العام", "Master"), style = MaterialTheme.typography.labelSmall, color = OnDark)
+            Text(Lang.t("الصوت العام للمشروع", "Project master"), style = MaterialTheme.typography.labelSmall, color = OnDark)
             Slider(
                 value = p.masterVolume.coerceIn(0f, 2f),
                 onValueChange = { vm.setMasterVolume(it) },
@@ -118,6 +118,19 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) 
 
         // ---------- what is selected ----------
         SelectionBar(vm)
+
+        // ---------- the clip toolbar: every action on the selected clip, nothing hidden ----------
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Btn(Lang.t("قص", "Split"), glyph = "✂") { vm.runAction("split") }
+            Btn(Lang.t("حذف", "Delete"), glyph = "🗑") { vm.runAction("deleteClip") }
+            Btn(Lang.t("تكرار", "Duplicate"), glyph = "⧉") { vm.runAction("duplicateClip") }
+            Btn(Lang.t("نسخ", "Copy"), glyph = "⧉") { vm.copySelected() }
+            Btn(Lang.t("لصق", "Paste"), glyph = "📋") { vm.pasteClip() }
+            val selClip = p.main.clips.firstOrNull { it.id == vm.selectedClipId }
+            Btn(if (selClip?.muted == true) Lang.t("فتح صوت المقطع", "Unmute clip") else Lang.t("كتم المقطع", "Mute clip"),
+                glyph = if (selClip?.muted == true) "🔊" else "🔇") { vm.toggleClipMute() }
+        }
 
         // ---------- tabs ----------
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp),

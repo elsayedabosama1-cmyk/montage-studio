@@ -90,6 +90,21 @@ object Probe {
 }
 
 /** Decodes the audio track of any supported file to mono 16-bit PCM at a reduced sample rate for analysis. */
+object Frames {
+    /** Grabs the frame at [atMs] and writes it as a PNG in the cache. Used by freeze frame. */
+    fun grab(ctx: Context, uri: Uri, atMs: Long): java.io.File? {
+        val r = MediaMetadataRetriever()
+        return try {
+            r.setDataSource(ctx, uri)
+            val bmp = r.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
+            val f = java.io.File(ctx.cacheDir, "freeze_${System.currentTimeMillis()}.png")
+            java.io.FileOutputStream(f).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 92, it) }
+            bmp.recycle()
+            f
+        } catch (e: Exception) { null } finally { try { r.release() } catch (_: Exception) {} }
+    }
+}
+
 object AudioDecoder {
     class Pcm(val samples: ShortArray, val sampleRate: Int)
 
