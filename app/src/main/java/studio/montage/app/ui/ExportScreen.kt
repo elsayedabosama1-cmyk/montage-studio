@@ -156,7 +156,8 @@ fun shareVideo(ctx: Context, f: File) {
 }
 
 fun saveToGallery(ctx: Context, f: File) {
-    if (Build.VERSION.SDK_INT < 29) return
+    fun say(ar: String, en: String) = android.widget.Toast.makeText(ctx, Lang.t(ar, en), android.widget.Toast.LENGTH_LONG).show()
+    if (Build.VERSION.SDK_INT < 29) { say("الحفظ محتاج أندرويد 10 أو أحدث. استخدم مشاركة", "Saving needs Android 10+. Use Share"); return }
     try {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, f.name)
@@ -165,9 +166,12 @@ fun saveToGallery(ctx: Context, f: File) {
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val resolver = ctx.contentResolver
-        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return
-        resolver.openOutputStream(uri)?.use { out -> f.inputStream().use { it.copyTo(out) } }
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("insert failed")
+        try {
+            (resolver.openOutputStream(uri) ?: error("no stream")).use { out -> f.inputStream().use { it.copyTo(out) } }
+        } catch (e: Exception) { resolver.delete(uri, null, null); throw e }
         values.clear(); values.put(MediaStore.Video.Media.IS_PENDING, 0)
         resolver.update(uri, values, null, null)
-    } catch (_: Exception) {}
+        say("اتحفظ في الاستوديو: Movies/MontageStudio", "Saved to gallery: Movies/MontageStudio")
+    } catch (_: Exception) { say("الحفظ فشل. اتأكد إن فيه مساحة أو استخدم مشاركة", "Save failed. Check free space or use Share") }
 }

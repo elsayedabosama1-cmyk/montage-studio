@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -100,13 +101,13 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                         val bmp = rememberBitmap(st.uri)
                         if (bmp != null) {
                             val side = (st.scale.coerceIn(0.05f, 1f) * w)
-                            val px = side * (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
+                            val tall = side * (bmp.height.toFloat() / bmp.width.coerceAtLeast(1))
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = st.name,
-                                modifier = Modifier
-                                    .offset { IntOffset((st.x * w / 2f).roundToInt(), (-st.y * h / 2f).roundToInt()) }
-                                    .size(with(density) { px.toDp() }, with(density) { side.toDp() }),
+                                modifier = Modifier.align(Alignment.Center)
+                                    .absoluteOffset { IntOffset((st.x * w / 2f).roundToInt(), (-st.y * h / 2f).roundToInt()) }
+                                    .size(with(density) { side.toDp() }, with(density) { tall.toDp() }),
                                 contentScale = ContentScale.Fit
                             )
                         }
@@ -119,8 +120,8 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = "watermark",
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                                    .size(with(density) { (w * 0.22f).toDp() }, with(density) { (w * 0.22f * bmp.height / bmp.width.coerceAtLeast(1)).toDp() })
+                                modifier = Modifier.align(AbsoluteAlignment.BottomRight).padding(8.dp)
+                                    .size(with(density) { (w * 0.18f).toDp() }, with(density) { (w * 0.18f * bmp.height / bmp.width.coerceAtLeast(1)).toDp() })
                                     .alpha(p.watermarkOpacity.coerceIn(0.05f, 1f)),
                                 contentScale = ContentScale.Fit
                             )
@@ -142,8 +143,8 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                             fontSize = (px / density.density).sp,
                             fontWeight = if (t.bold) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .offset { IntOffset((t.posX * w / 2f).roundToInt(), (-t.posY * h / 2f).roundToInt()) }
+                            modifier = Modifier.align(Alignment.Center)
+                                .absoluteOffset { IntOffset((t.posX * w / 2f).roundToInt(), (-t.posY * h / 2f).roundToInt()) }
                                 .graphicsLayer { alpha = animAlpha; scaleX = animScale; scaleY = animScale }
                                 .background(if ((t.bgColor ushr 24) != 0L) Color(t.bgColor) else Color.Transparent, RoundedCornerShape(4.dp))
                                 .padding(horizontal = 6.dp, vertical = 2.dp)

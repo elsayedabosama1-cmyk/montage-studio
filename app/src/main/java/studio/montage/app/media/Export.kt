@@ -146,7 +146,7 @@ object Exporter {
                     .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(c.inMs).setEndPositionMs(c.inMs + srcLen).build()).build()
                 val afx = ArrayList<AudioProcessor>()
                 if (c.speed != 1f) afx += SonicAudioProcessor().apply { setSpeed(c.speed); setPitch(1f) }
-                if (c.volume != 1f) afx += volumeProcessor(c.volume)
+                if (c.volume * p.masterVolume != 1f) afx += volumeProcessor(c.volume * p.masterVolume)
                 items += EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(Effects(afx, emptyList())).build()
                 cursor = c.startMs + len
             }
@@ -174,14 +174,20 @@ object Exporter {
                 if (bmp != null) {
                     val s = (outW * 0.18f) / bmp.width
                     val scaled = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
-                    val st = OverlaySettings.Builder().setAlphaScale(p.watermarkOpacity).setBackgroundFrameAnchor(0.85f, 0.9f).build()
+                    val st = OverlaySettings.Builder().setAlphaScale(p.watermarkOpacity).setBackgroundFrameAnchor(0.78f, -0.86f).build()
                     overlays += BitmapOverlay.createStaticBitmapOverlay(scaled, st)
                 }
             } catch (_: Exception) {}
         }
         if (overlays.isNotEmpty()) global += OverlayEffect(ImmutableList.copyOf(overlays))
 
-        val comp = Composition.Builder(sequences).setEffects(Effects(emptyList(), global)).build()
+        val builder = Composition.Builder(sequences).setEffects(Effects(emptyList(), global))
+        // Without this the export fails when the first item has no audio (photo or muted clip) and a later one does.
+        val first = p.main.clips.firstOrNull()
+        val firstSilent = first != null && (first.kind == MediaKind.IMAGE || first.muted || p.main.muted ||
+            (try { !Probe.info(ctx, Uri.parse(first.uri)).hasAudio } catch (e: Exception) { false }))
+        if (firstSilent) builder.experimentalSetForceAudioTrack(true)
+        val comp = builder.build()
         return comp to temps
     }
 
@@ -211,7 +217,7 @@ object Exporter {
         override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
             val ms = presentationTimeUs / 1000
             val visible = ms in st.startMs until st.endMs
-            val w = (bmp.width.toFloat() * st.scale / outW.coerceAtLeast(1)).coerceIn(0.02f, 1f)
+            val w = st.scale.coerceIn(0.05f, 1f) * outW / bmp.width.coerceAtLeast(1)
             return OverlaySettings.Builder().setAlphaScale(if (visible) 1f else 0f)
                 .setScale(w, w).setBackgroundFrameAnchor(st.x, st.y).build()
         }
