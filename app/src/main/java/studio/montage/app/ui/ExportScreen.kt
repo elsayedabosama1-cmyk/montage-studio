@@ -47,6 +47,7 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
     var presetId by remember { mutableStateOf<String?>(null) }
     var quality by remember { mutableStateOf(Quality(Lang.t("تلقائى", "Automatic"), 1080, auto = true)) }
     var codec by remember { mutableStateOf(Codec.H264) }
+    var customMbps by remember { mutableStateOf<Float?>(null) }
 
     val qualities = listOf(
         Quality(Lang.t("تلقائى", "Automatic"), 1080, auto = true),
@@ -56,7 +57,8 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
         Quality("1080p", 1080),
         Quality("4K", 2160)
     )
-    val opts = ExportOptions(shortSide = (quality ?: qualities[0]).shortSide, codec = codec)
+    val opts = ExportOptions(shortSide = (quality ?: qualities[0]).shortSide, codec = codec,
+        bitrateMbps = customMbps ?: 0f)
     val (w, h) = opts.outSize(p.aspect)
     val mbps = opts.bitrate(p.aspect) / 1_000_000f
 
@@ -84,6 +86,20 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
+
+        SectionTitle(Lang.t("ضغط الحجم", "File size"),
+            Lang.t("اتركه تلقائى أو حدد البِتريت بنفسك. التقدير بيتحسب من مدة المشروع والبتريت المختار.",
+                "Leave it automatic or set the bitrate yourself. The estimate comes from the project length and the chosen bitrate."))
+        BtnRow(Lang.t("تلقائى", "Automatic") to { customMbps = null },
+               Lang.t("يدوى", "Manual") to { customMbps = 8f })
+        if (customMbps != null) {
+            SliderRow(Lang.t("البِتريت", "Bitrate"), customMbps!!, 2f..40f,
+                { v -> customMbps = v }, {}, fmt = { "${it.toInt()} Mbps" })
+        }
+        val usedMbps = customMbps ?: (opts.bitrate(p.aspect) / 1_000_000f)
+        val estMb = ((usedMbps + 0.192f) * (p.durationMs / 1000f)) / 8f
+        Text(ltr("${Lang.t("الحجم المتوقع", "Estimated size")}: ${String.format("%.1f", estMb)} MB"),
+            style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(vertical = 4.dp))
 
         SectionTitle(Lang.t("الكوديك", "Codec"), Lang.t("H.265 بياخد مساحة أقل", "H.265 takes less space"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,9 +160,32 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
                 else Lang.t("مش قادر أحفظ الملف فى الاستوديو", "Could not save the file to the gallery")
             })
         }
+        SectionTitle(Lang.t("استخراج الصوت", "Extract audio"),
+            Lang.t("بيطلع صوت المشروع فى ملف M4A لوحده، بنفس القص والسرعة والصوت والتنقية. من غير فيديو.",
+                "Writes the project's audio to its own M4A file with the same trims, speed, volume and clean-up. No video."))
+        Btn(Lang.t("استخراج الصوت", "Extract audio"), Modifier.fillMaxWidth()) { vm.extractAudio() }
+        vm.audioPath?.let { path ->
+            val f = File(path)
+            Text(Lang.t("الصوت جاهز: ${f.name} (${f.length() / 1024} كيلو)", "Audio ready: ${f.name} (${f.length() / 1024} KB)"),
+                style = MaterialTheme.typography.labelSmall, color = Accent2, modifier = Modifier.padding(top = 6.dp))
+            BtnRow(Lang.t("مشاركة الصوت", "Share audio") to {
+                if (!shareAudio(ctx, f)) vm.message = Lang.t("مش قادر أفتح قائمة المشاركة", "Could not open the share sheet")
+            })
+        }
         Box(Modifier.padding(20.dp))
     }
 }
+
+private fun shareAudio(ctx: Context, f: File): Boolean = try {
+    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+    val i = Intent(Intent.ACTION_SEND).apply {
+        type = "audio/mp4"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    ctx.startActivity(Intent.createChooser(i, "Share"))
+    true
+} catch (_: Exception) { false }
 
 fun shareVideo(ctx: Context, f: File): Boolean {
     return try {

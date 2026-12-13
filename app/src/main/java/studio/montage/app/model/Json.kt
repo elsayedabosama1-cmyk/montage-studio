@@ -36,11 +36,13 @@ object ProjectJson {
         put("texts", JSONArray(p.texts.map { text(it) }))
         put("color", p.color.toJson()); put("transition", p.transitionMs)
         put("wm", p.watermarkUri ?: JSONObject.NULL); put("wmo", p.watermarkOpacity.toDouble())
+        put("dn", p.denoise); put("dns", p.denoiseStrength.toDouble()); put("kk", p.karaoke)
         put("beats", JSONArray(p.beatsMs)); put("created", p.createdAt); put("modified", p.modifiedAt)
         put("stickers", JSONArray(p.stickers.map { st -> JSONObject().apply {
             put("id", st.id); put("uri", st.uri); put("name", st.name); put("s", st.startMs); put("e", st.endMs)
             put("x", st.x.toDouble()); put("y", st.y.toDouble()); put("scale", st.scale.toDouble()) } }))
         put("mv", p.masterVolume.toDouble())
+        put("dn", p.denoise); put("dns", p.denoiseStrength.toDouble()); put("kk", p.karaoke)
     }
 
     fun fromJson(o: JSONObject): Project {
@@ -58,7 +60,9 @@ object ProjectJson {
             tracks, texts, ColorAdjust.fromJson(o.optJSONObject("color")), o.optLong("transition"),
             if (o.isNull("wm")) null else o.optString("wm"), o.optDouble("wmo", 0.6).toFloat(), beats,
             stickers, o.optDouble("mv", 1.0).toFloat(),
-            o.optLong("created"), o.optLong("modified"))
+            denoise = o.optBoolean("dn"), denoiseStrength = o.optDouble("dns", 0.5).toFloat(),
+            karaoke = o.optBoolean("kk"),
+            createdAt = o.optLong("created"), modifiedAt = o.optLong("modified"))
     }
     fun encode(p: Project): String = toJson(p).toString()
     fun decode(s: String): Project = fromJson(JSONObject(s))

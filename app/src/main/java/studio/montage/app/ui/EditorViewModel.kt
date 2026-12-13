@@ -401,6 +401,28 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun cancelExport() { exportJob?.cancel(); exportProgress = -1 }
 
+    var audioPath by mutableStateOf<String?>(null)
+    private var audioJob: AudioExtractJob? = null
+
+    /** Pulls the project's audio into its own M4A file. */
+    fun extractAudio() {
+        if (project.main.clips.none { it.kind != MediaKind.IMAGE }) {
+            message = Lang.t("مفيش صوت فى المشروع أستخرجه", "The project has no audio to extract")
+            return
+        }
+        val ctx = getApplication<Application>()
+        val dir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "exports").apply { mkdirs() }
+        val out = File(dir, "montage_audio_${System.currentTimeMillis()}.m4a")
+        exportProgress = 0; exportError = null; audioPath = null
+        val job = AudioExtractJob(ctx, project, out, { exportProgress = it }) { r ->
+            exportProgress = -1
+            if (r.isSuccess) { audioPath = r.getOrNull()?.absolutePath; message = Lang.t("الصوت اتسخرج فى ملف لوحده", "Audio extracted to its own file") }
+            else exportError = r.exceptionOrNull()?.message ?: Lang.t("فشل استخراج الصوت", "Audio extraction failed")
+        }
+        audioJob = job
+        job.start()
+    }
+
     // ---------- fast edit ----------
     fun fastEdit(uris: List<Uri>, templateId: String, targetMs: Long, title: String, onDone: () -> Unit) {
         if (uris.isEmpty()) return
@@ -532,6 +554,20 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val c = session().clip() ?: run { message = Lang.t("اختار مقطع الأول", "Select a clip first"); return }
         commit(Edit.toggleClipMute(project, c.id))
         message = if (!c.muted) Lang.t("اتكتم صوت المقطع ده", "This clip is muted") else Lang.t("اتفتح صوت المقطع ده", "This clip is unmuted")
+    }
+
+    fun setDenoise(on: Boolean) {
+        commit(project.copy(denoise = on))
+        message = if (on) Lang.t("تقليل الضوضاء شغال — بيتطبق على الصوت وقت التصدير",
+            "Noise reduction on — applied to the audio at export") else Lang.t("تقليل الضوضاء مقفول", "Noise reduction off")
+    }
+
+    fun setDenoiseStrength(v: Float) { updateLive(project.copy(denoiseStrength = v)) }
+
+    fun setKaraoke(on: Boolean) {
+        commit(project.copy(karaoke = on))
+        message = if (on) Lang.t("إلغاء الغنا شغال على الصوت الستيريو — مش عزل كلام",
+            "Karaoke on for stereo audio — this is not speech isolation") else Lang.t("إلغاء الغنا مقفول", "Karaoke off")
     }
 
     fun setTransition(clipId: String, type: String, ms: Long) {

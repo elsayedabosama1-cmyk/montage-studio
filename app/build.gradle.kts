@@ -16,8 +16,8 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.10.1"
+        versionCode = 8
+        versionName = "0.11.0"
     }
 
     signingConfigs {
@@ -41,8 +41,8 @@ android {
             // Minification is on: the app has to fit in a small download, and every library it uses
             // ships consumer keep rules. Our own code is kept unrenamed (see proguard-rules.pro) so a
             // crash trace stays readable.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }

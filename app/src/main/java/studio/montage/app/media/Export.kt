@@ -109,6 +109,10 @@ object Exporter {
                     vfx += Crop(l, r, b, t)
                 }
             }
+            if (c.rotationDeg != 0f) {
+                vfx += androidx.media3.effect.ScaleAndRotateTransformation.Builder()
+                    .setRotationDegrees(c.rotationDeg).build()
+            }
             vfx += Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
             if (c.speed != 1f) vfx += SpeedChangeEffect(c.speed)
             val fadeIn = maxOf(c.fadeInMs, p.transitionMs / 2)
@@ -119,6 +123,8 @@ object Exporter {
             if (c.speed != 1f) afx += SonicAudioProcessor().apply { setSpeed(c.speed); setPitch(1f) }
             val vol = c.volume * p.masterVolume
             if (vol != 1f) afx += volumeProcessor(vol)
+            val clean = AudioClean.Settings(p.denoise, p.denoiseStrength, p.karaoke)
+            if (!clean.isOff) afx += CleanProcessor(clean)
 
             val b = EditedMediaItem.Builder(mi.build()).setEffects(Effects(afx, vfx))
             if (c.muted || p.main.muted) b.setRemoveAudio(true)
@@ -147,6 +153,8 @@ object Exporter {
                 val afx = ArrayList<AudioProcessor>()
                 if (c.speed != 1f) afx += SonicAudioProcessor().apply { setSpeed(c.speed); setPitch(1f) }
                 if (c.volume != 1f) afx += volumeProcessor(c.volume)
+                val cleanTrack = AudioClean.Settings(p.denoise, p.denoiseStrength, p.karaoke)
+                if (!cleanTrack.isOff) afx += CleanProcessor(cleanTrack)
                 items += EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(Effects(afx, emptyList())).build()
                 cursor = c.startMs + len
             }

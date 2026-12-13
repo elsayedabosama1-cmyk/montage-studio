@@ -11,3 +11,4 @@
 -keep class studio.montage.app.MainActivity { *; }
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 -dontwarn org.json.**
+

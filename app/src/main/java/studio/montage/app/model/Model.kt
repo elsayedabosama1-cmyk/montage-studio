@@ -139,6 +139,9 @@ data class Project(
     val beatsMs: List<Long> = emptyList(),
     val stickers: List<Sticker> = emptyList(),
     val masterVolume: Float = 1f,               // 0..2, applied to every clip and the preview player
+    val denoise: Boolean = false,               // high-pass + noise gate, applied at export
+    val denoiseStrength: Float = 0.5f,          // 0..1
+    val karaoke: Boolean = false,               // centre-channel removal on stereo, applied at export
     val createdAt: Long = System.currentTimeMillis(),
     val modifiedAt: Long = System.currentTimeMillis()
 ) {

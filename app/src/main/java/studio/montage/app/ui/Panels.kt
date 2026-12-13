@@ -106,6 +106,14 @@ fun MediaPanel(vm: EditorViewModel, onAddMedia: () -> Unit, onWatermark: () -> U
             SliderRow(Lang.t("اختفاء", "Fade out"), sel.fadeOutMs.toFloat(), 0f..2000f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(fadeOutMs = v.toLong()) } }, { vm.commitLive() },
                 fmt = { "${(it / 1000f * 10).roundToInt() / 10f}s" })
+            SectionTitle(Lang.t("تدوير وقلب", "Rotate and flip"),
+                Lang.t("التدوير بيتطبق على المقطع فى المعاينة وفى التصدير. القلب بيتعمل فى المعاينة بس لحد ما أتأكد من تصديره على جهاز.",
+                    "Rotation applies in the preview and in the export. Flip applies in the preview only until I can verify it in an export on a device."))
+            BtnRow(Lang.t("تدوير ٩٠°", "Rotate 90°") to { vm.rotateSelected(90f) },
+                   Lang.t("تدوير ٢٧٠°", "Rotate 270°") to { vm.rotateSelected(270f) },
+                   Lang.t("إعادة", "Reset") to { vm.rotateSelected(0f) })
+            BtnRow(Lang.t("قلب أفقى", "Flip H") to { vm.flipSelected(true) },
+                   Lang.t("قلب رأسى", "Flip V") to { vm.flipSelected(false) })
         }
         if (sel != null) {
             SectionTitle(Lang.t("انتقال المقطع اللى بعده", "Transition into the next clip"),
@@ -314,6 +322,18 @@ fun AudioPanel(vm: EditorViewModel, onAddAudio: () -> Unit) {
             SliderRow(Lang.t("اختفاء", "Fade out"), sel.fadeOutMs.toFloat(), 0f..3000f,
                 { v -> vm.updateClipLive(sel.id) { it.copy(fadeOutMs = v.toLong()) } }, { vm.commitLive() }, fmt = { "${it.toInt()}ms" })
         }
+        SectionTitle(Lang.t("تقليل ضوضاء", "Noise reduction"),
+            Lang.t("فلتر بيشيل الهسّ والوش والرجرجة المستمرة (مروحة، تكييف، همس خلفية). مش بيشيل كلام حد تانى ولا موسيقى. بيتطبق على الصوت وقت التصدير.",
+                "A filter that removes steady hiss, hum and rumble (fan, air conditioning, room noise). It does not remove another speaker or music. Applied to the audio at export."))
+        BtnRow((if (p.denoise) Lang.t("إيقاف", "Turn off") else Lang.t("تشغيل", "Turn on")) to { vm.setDenoise(!p.denoise) })
+        if (p.denoise) {
+            SliderRow(Lang.t("قوة التنقية", "Strength"), p.denoiseStrength, 0f..1f,
+                { v -> vm.setDenoiseStrength(v) }, { vm.commitLive() }, fmt = { "${(it * 100).toInt()}%" })
+        }
+        SectionTitle(Lang.t("إلغاء الغنا (karaoke)", "Vocal removal (karaoke)"),
+            Lang.t("بيشيل الصوت اللى فى النص (الغنا) من تسجيل ستيريو. مش عزل كلام عن موسيقى، ومش بيعمل حاجة على تسجيل أحادى القناة.",
+                "Removes the centre vocal from a stereo recording. This is not speech isolation, and it does nothing on a mono recording."))
+        BtnRow((if (p.karaoke) Lang.t("إيقاف", "Turn off") else Lang.t("تشغيل", "Turn on")) to { vm.setKaraoke(!p.karaoke) })
         SectionTitle(Lang.t("مؤثرات صوتية من الهوية", "Brand sound effects"))
         if (vm.brand.soundEffectUris.isEmpty()) {
             Text(Lang.t("أضف مؤثرات من شاشة الهوية البصرية", "Add effects in the brand kit"),
