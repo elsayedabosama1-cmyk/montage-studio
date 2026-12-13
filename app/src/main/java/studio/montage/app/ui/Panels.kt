@@ -367,8 +367,7 @@ fun AiPanel(vm: EditorViewModel) {
         }
         SectionTitle(Lang.t("التحرير الذكى", "Smart editing"),
             Lang.t("كل واحد بيقولك اتعمل إيه، أو محتاج إيه", "Each one tells you what it did, or what it needs"))
-        BtnRow(Lang.t("هوك أولاً", "Hook first") to { vm.applyHookFirst() },
-               Lang.t("قص الصمت", "Smart cut") to { vm.applySmartCut() })
+        BtnRow(Lang.t("هوك أولاً", "Hook first") to { vm.applyHookFirst() })
         BtnRow(Lang.t("مزامنة الإيقاع", "Beat sync") to { vm.applyBeatSync() },
                Lang.t("تأطير تلقائى", "Auto frame") to { vm.autoFrame() })
         SectionTitle(Lang.t("الترجمة", "Captions"),

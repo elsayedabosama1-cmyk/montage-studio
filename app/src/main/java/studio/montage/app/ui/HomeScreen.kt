@@ -40,12 +40,12 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onFastEdit: () -> 
             }
             GlyphButton("🎨", Lang.t("الهوية", "Brand")) { onBrand() }
             GlyphButton("⚙", Lang.t("إعدادات", "Settings")) { onSettings() }
-            GlyphButton("✓", Lang.t("فحص", "Check")) { onDiagnostics() }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(Lang.t("مشروع جديد", "New project"), Modifier.weight(1f), primary = true) { askName = true }
             Btn(Lang.t("مونتاج سريع", "Fast edit"), Modifier.weight(1f)) { onFastEdit() }
         }
+        Btn(Lang.t("فحص التصدير", "Export check"), Modifier.fillMaxWidth(), glyph = "✓") { onDiagnostics() }
         Text(Lang.t("مشاريعى", "My projects"), style = MaterialTheme.typography.titleSmall, color = OnDark,
             modifier = Modifier.padding(vertical = 6.dp))
         if (vm.projects.isEmpty()) {

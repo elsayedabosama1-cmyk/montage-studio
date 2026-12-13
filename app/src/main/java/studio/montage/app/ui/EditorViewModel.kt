@@ -53,6 +53,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var isPlaying by mutableStateOf(false); private set
 
     val player: ExoPlayer by lazy { ExoPlayer.Builder(app).build().apply { playWhenReady = false } }
+
+    /** The audio track plays on its own player, so music is heard while the video plays. */
+    val audioPlayer: ExoPlayer by lazy { ExoPlayer.Builder(app).build().apply { playWhenReady = false; volume = 0f } }
+    private var audioSig = ""
     private var saveJob: Job? = null
     private var lastClipSig = ""
     private var exportJob: ExportJob? = null
@@ -62,17 +66,26 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- project lifecycle ----------
     fun refreshProjects() { projects = store.list() }
 
+    /** Ids the user deleted in this session; they must never be written back by autosave. */
+    private val deletedIds = HashSet<String>()
+
     fun load(p: Project) {
         hist.reset(p); project = hist.current; syncFlags()
         playheadMs = 0; selectedClipId = null; selectedTextId = null; analysis = null; findings = emptyList()
-        refreshPreview(); store.save(project); refreshProjects()
+        // opening a project is not an edit: it is not written until something actually changes
+        refreshPreview(); refreshProjects()
     }
 
     fun newProject(name: String, aspect: Aspect = Aspect.R9x16) = load(Project(name = name.ifBlank { "Untitled" }, aspect = aspect))
 
     fun saveNow() { store.save(project); refreshProjects() }
 
-    fun deleteProject(id: String) { store.delete(id); refreshProjects() }
+    fun deleteProject(id: String) {
+        deletedIds += id
+        store.delete(id)
+        if (project.id == id) { hist.reset(Project()); project = hist.current; syncFlags() }
+        refreshProjects()
+    }
 
     fun duplicateProject(id: String) { store.duplicate(id); refreshProjects() }
 
@@ -80,6 +93,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun commit(next: Project) {
         if (next == project) return
         hist.commit(next); project = hist.current; syncFlags(); afterChange()
+    }
+
+    /**
+     * Commit a change that moved the main track. Text and stickers follow the picture, so a caption
+     * timed to a face does not stay behind after a trim or a delete.
+     */
+    fun commitTimeline(next: Project) {
+        if (next == project) return
+        val aligned = Realign.annotations(project, next)
+        hist.commit(aligned); project = hist.current; syncFlags(); afterChange()
     }
     /** Live edit for sliders: updates the view without pushing an undo step, and shows the colour change immediately. */
     fun updateLive(next: Project) {
@@ -90,13 +113,22 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (player.volume != v) player.volume = v
     }
     /** Ends a live edit and records one undo step. */
-    fun commitLive() { hist.commit(project); project = hist.current; syncFlags(); afterChange(); applyColourToPlayer() }
+    fun commitLive() {
+        val before = hist.current
+        hist.commit(Realign.annotations(before, project))
+        project = hist.current; syncFlags(); afterChange(); applyColourToPlayer()
+    }
 
     private fun syncFlags() { canUndo = hist.canUndo; canRedo = hist.canRedo }
     private fun afterChange() { refreshPreview(); scheduleSave() }
     private fun scheduleSave() {
         saveJob?.cancel()
-        saveJob = viewModelScope.launch { delay(600); store.save(project); projects = store.list() }
+        saveJob = viewModelScope.launch {
+            delay(600)
+            if (project.id in deletedIds) return@launch
+            store.save(project)
+            projects = store.list()
+        }
     }
     fun undo() {
         if (!hist.canUndo) { message = Lang.t("مفيش تعديل أتراجع عنه", "Nothing to undo"); return }
@@ -113,7 +145,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addText(text: String, at: Long = playheadMs) {
         if (text.isBlank()) { message = Lang.t("اكتب النص الأول", "Type the text first"); return }
-        commit(Edit.addText(project, TextItem(text = text, startMs = at, endMs = at + 3000)))
+        val brandColour = brand.colors.firstOrNull() ?: 0xFFFFFFFF
+        commit(Edit.addText(project, TextItem(text = text, startMs = at, endMs = at + 3000, color = brandColour)))
     }
     fun updateTextLive(id: String, f: (TextItem) -> TextItem) { updateLive(Edit.updateText(project, id, f)) }
     fun deleteText(id: String) { commit(Edit.deleteText(project, id)); selectedTextId = null }
@@ -155,8 +188,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             var p = project
             for (c in clips) {
                 p = if (c.kind == MediaKind.AUDIO) {
-                    val at = p.durationMs
-                    Edit.addClip(p, p.track(TrackType.AUDIO).first().id, c.copy(startMs = at))
+                    // an imported track lands where the playhead is, which is 0 on a fresh project
+                    Edit.addClip(p, p.track(TrackType.AUDIO).first().id, c.copy(startMs = playheadMs))
                 } else Edit.addToMain(p, c)
             }
             busy = null
@@ -201,7 +234,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (i in starts.indices) try { player.seekTo(i, playheadMs - starts[i]) } catch (_: Exception) {}
     }
     fun togglePlay() {
-        if (player.isPlaying) player.pause() else {
+        if (player.isPlaying) { player.pause(); audioPlayer.pause() } else {
             if (player.playbackState == Player.STATE_ENDED || player.currentMediaItemIndex >= project.main.clips.size) seek(0)
             player.play()
         }
@@ -209,10 +242,52 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun syncPlayheadFromPlayer() {
         if (isPlaying != player.isPlaying) isPlaying = player.isPlaying
-        if (!player.isPlaying) return
-        val i = player.currentMediaItemIndex
-        val starts = project.mainStarts()
-        if (i in starts.indices) playheadMs = starts[i] + player.currentPosition
+        val idxNow = project.main.clips.getOrNull(player.currentMediaItemIndex)
+        if (idxNow != null && kotlin.math.abs(player.playbackParameters.speed - idxNow.speed) > 0.001f) {
+            try { player.playbackParameters = androidx.media3.common.PlaybackParameters(idxNow.speed) } catch (_: Exception) {}
+        }
+        if (player.isPlaying) {
+            val i = player.currentMediaItemIndex
+            val starts = project.mainStarts()
+            if (i in starts.indices) playheadMs = starts[i] + player.currentPosition
+        }
+        syncAudioPlayer()
+    }
+
+    /** Rebuilds the audio playlist when the audio track changes. */
+    fun refreshAudio() {
+        val clips = project.track(TrackType.AUDIO).firstOrNull()?.clips?.sortedBy { it.startMs } ?: emptyList()
+        val sig = clips.joinToString("|") { "${it.id},${it.uri},${it.inMs},${it.outMs},${it.startMs},${it.speed}" }
+        if (sig == audioSig) return
+        audioSig = sig
+        val items = clips.map { c ->
+            MediaItem.Builder().setUri(Uri.parse(c.uri))
+                .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(c.inMs).setEndPositionMs(c.outMs).build())
+                .build()
+        }
+        try { audioPlayer.setMediaItems(items); audioPlayer.prepare() } catch (_: Exception) {}
+    }
+
+    /** Keeps the audio player on the clip that covers the playhead, at its position, volume and fade. */
+    private fun syncAudioPlayer() {
+        refreshAudio()
+        val clips = project.track(TrackType.AUDIO).firstOrNull()?.clips?.sortedBy { it.startMs } ?: emptyList()
+        val idx = clips.indexOfLast { playheadMs >= it.startMs && playheadMs < it.startMs + it.durationMs }
+        if (idx < 0) { if (audioPlayer.isPlaying) audioPlayer.pause(); return }
+        val c = clips[idx]
+        val inside = (playheadMs - c.startMs).coerceAtLeast(0)
+        val wantVolume = (c.volume * project.masterVolume *
+            AudioFade.gain(inside, c.durationMs, c.fadeInMs, c.fadeOutMs)).coerceIn(0f, 1f)
+        if (audioPlayer.volume != wantVolume) audioPlayer.volume = wantVolume
+        if (kotlin.math.abs(audioPlayer.playbackParameters.speed - c.speed) > 0.001f) {
+            try { audioPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(c.speed) } catch (_: Exception) {}
+        }
+        if (audioPlayer.currentMediaItemIndex != idx || kotlin.math.abs(audioPlayer.currentPosition - inside) > 300) {
+            try { audioPlayer.seekTo(idx, inside) } catch (_: Exception) {}
+        }
+        if (player.isPlaying && !audioPlayer.isPlaying) try { audioPlayer.play() } catch (_: Exception) {}
+        if (!player.isPlaying && audioPlayer.isPlaying) try { audioPlayer.pause() } catch (_: Exception) {}
     }
 
     // ---------- analysis / AI ----------
@@ -389,6 +464,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val dir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "exports").apply { mkdirs() }
         val out = File(dir, fileName)
         exportProgress = 0; exportError = null; exportPath = null
+        // the automatic watermark switch now really applies: if it is on and the project has none,
+        // the brand logo is baked into this export and the project records it
+        if (brand.autoWatermark && brand.logoUri != null && project.watermarkUri == null) {
+            project = BrandEdits.autoWatermark(project, brand.logoUri, brand.watermarkOpacity)
+            message = Lang.t("العلامة المائية التلقائية اتطبتت على التصدير ده", "The automatic watermark was applied to this export")
+        }
         val job = ExportJob(ctx, project, opt, out,
             onProgress = { exportProgress = it },
             onDone = { r ->
@@ -469,7 +550,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun runAction(id: String) {
         when (val o = EditActions.run(id, session())) {
             is Outcome.Ok -> {
-                if (o.changed) commit(o.session.project) else { project = o.session.project; syncFlags() }
+                val movesTimeline = id in setOf("split", "deleteClip", "duplicateClip", "moveUp", "moveDown")
+                if (o.changed) { if (movesTimeline) commitTimeline(o.session.project) else commit(o.session.project) }
+                else { project = o.session.project; syncFlags() }
                 selectedClipId = o.session.selectedClipId
                 selectedTextId = o.session.selectedTextId
                 selectedStickerId = o.session.selectedStickerId
@@ -570,6 +653,32 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             "Karaoke on for stereo audio — this is not speech isolation") else Lang.t("إلغاء الغنا مقفول", "Karaoke off")
     }
 
+    /** Puts the brand intro at the start and the brand outro at the end, for real, on the main track. */
+    fun applyBrandIntroOutro() {
+        val intro = brand.introUri
+        val outro = brand.outroUri
+        if (intro == null && outro == null) {
+            message = Lang.t("اختار مقدمة أو خاتمة فى الهوية الأول", "Pick an intro or an outro in the brand kit first")
+            return
+        }
+        viewModelScope.launch {
+            busy = Lang.t("بضيف المقدمة والخاتمة…", "Adding the intro and outro…")
+            val ctx = getApplication<Application>()
+            val (introClip, outroClip) = withContext(Dispatchers.IO) {
+                fun mk(uri: String?, name: String): Clip? {
+                    if (uri == null) return null
+                    val info = try { Probe.info(ctx, Uri.parse(uri)) } catch (e: Exception) { null }
+                    val dur = info?.durationMs?.coerceAtLeast(500) ?: 3000
+                    return Clip(uri = uri, kind = MediaKind.VIDEO, name = name, sourceDurationMs = dur, outMs = dur)
+                }
+                mk(intro, "intro") to mk(outro, "outro")
+            }
+            busy = null
+            commit(BrandEdits.withIntroOutro(project, introClip, outroClip))
+            message = Lang.t("المقدمة والخاتمة اتضافوا على المسار الرئيسى", "Intro and outro added to the main track")
+        }
+    }
+
     fun setTransition(clipId: String, type: String, ms: Long) {
         commit(Edit.setTransition(project, clipId, type, ms))
         val (ar, en) = Trans.label(type)
@@ -660,7 +769,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         super.onCleared()
         saveJob?.cancel()
-        store.save(project)
+        if (project.id !in deletedIds) store.save(project)
         try { player.release() } catch (_: Exception) {}
+        try { audioPlayer.release() } catch (_: Exception) {}
     }
 }

@@ -73,6 +73,7 @@ fun BrandScreen(vm: EditorViewModel, onBack: () -> Unit) {
         }
 
         SectionTitle(Lang.t("المقدمة والخاتمة", "Intro and outro"))
+        BtnRow(Lang.t("تطبيق المقدمة والخاتمة على المشروع", "Apply intro and outro to the project") to { vm.applyBrandIntroOutro() })
         BtnRow(Lang.t("اختيار مقدمة", "Pick intro") to { introPicker.launch(arrayOf("video/*")) },
             Lang.t("اختيار خاتمة", "Pick outro") to { outroPicker.launch(arrayOf("video/*")) })
         Text("${Lang.t("مقدمة", "Intro")}: ${b.introUri?.substringAfterLast('/') ?: "-"}  ·  ${Lang.t("خاتمة", "Outro")}: ${b.outroUri?.substringAfterLast('/') ?: "-"}",

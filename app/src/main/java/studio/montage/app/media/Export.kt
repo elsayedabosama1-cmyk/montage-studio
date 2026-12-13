@@ -155,6 +155,7 @@ object Exporter {
                 if (c.volume != 1f) afx += volumeProcessor(c.volume)
                 val cleanTrack = AudioClean.Settings(p.denoise, p.denoiseStrength, p.karaoke)
                 if (!cleanTrack.isOff) afx += CleanProcessor(cleanTrack)
+                if (c.fadeInMs > 0 || c.fadeOutMs > 0) afx += FadeAudioProcessor(len, c.fadeInMs, c.fadeOutMs)
                 items += EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(Effects(afx, emptyList())).build()
                 cursor = c.startMs + len
             }
@@ -173,16 +174,17 @@ object Exporter {
         for (st in p.stickers) {
             try {
                 val bmp = ctx.contentResolver.openInputStream(Uri.parse(st.uri))?.use { android.graphics.BitmapFactory.decodeStream(it) }
-                if (bmp != null) overlays += TimedBitmap(bmp, st, outW)
+                if (bmp != null) overlays += TimedBitmap(bmp, st, outW, outH)
             } catch (_: Exception) {}
         }
         p.watermarkUri?.let { u ->
             try {
                 val bmp = ctx.contentResolver.openInputStream(Uri.parse(u))?.use { android.graphics.BitmapFactory.decodeStream(it) }
                 if (bmp != null) {
-                    val s = (outW * 0.18f) / bmp.width
+                    val s = (outW * 0.22f) / bmp.width
                     val scaled = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
-                    val st = OverlaySettings.Builder().setAlphaScale(p.watermarkOpacity).setBackgroundFrameAnchor(0.85f, 0.9f).build()
+                    // bottom right in the file, exactly where the preview draws it (NDC y points up)
+                    val st = OverlaySettings.Builder().setAlphaScale(p.watermarkOpacity).setBackgroundFrameAnchor(0.86f, -0.90f).build()
                     overlays += BitmapOverlay.createStaticBitmapOverlay(scaled, st)
                 }
             } catch (_: Exception) {}
@@ -202,7 +204,11 @@ object Exporter {
         }
         if (overlays.isNotEmpty()) global += OverlayEffect(ImmutableList.copyOf(overlays))
 
-        val comp = Composition.Builder(sequences).setEffects(Effects(emptyList(), global)).build()
+        // If the first clip has no audio (a photo, or a muted video) and a later one does, Media3
+        // refuses the composition. Forcing an audio track fills the gaps with silence instead.
+        val comp = Composition.Builder(sequences)
+            .experimentalSetForceAudioTrack(true)
+            .setEffects(Effects(emptyList(), global)).build()
         return comp to temps
     }
 
@@ -264,14 +270,14 @@ object Exporter {
     }
 
     /** Sticker image, visible only between its start and end times. */
-    class TimedBitmap(private val bmp: android.graphics.Bitmap, private val st: Sticker, private val outW: Int) : BitmapOverlay() {
+    class TimedBitmap(private val bmp: android.graphics.Bitmap, private val st: Sticker, private val outW: Int, private val outH: Int) : BitmapOverlay() {
         override fun getBitmap(presentationTimeUs: Long): android.graphics.Bitmap = bmp
         override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
             val ms = presentationTimeUs / 1000
             val visible = ms in st.startMs until st.endMs
-            val w = (bmp.width.toFloat() * st.scale / outW.coerceAtLeast(1)).coerceIn(0.02f, 1f)
+            val (sx, sy) = StickerGeometry.overlayScale(st.scale, outW, outH, bmp.width, bmp.height)
             return OverlaySettings.Builder().setAlphaScale(if (visible) 1f else 0f)
-                .setScale(w, w).setBackgroundFrameAnchor(st.x, st.y).build()
+                .setScale(sx, sy).setBackgroundFrameAnchor(st.x, st.y).build()
         }
     }
 

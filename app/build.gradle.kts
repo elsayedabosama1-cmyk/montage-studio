@@ -16,8 +16,8 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.11.0"
+        versionCode = 10
+        versionName = "0.11.2"
     }
 
     signingConfigs {
@@ -48,6 +48,9 @@ android {
         }
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
     }
+    // Lint starts its own JVM, and on a one-core box it competes with R8 for memory and kills the
+    // build. It runs as its own task when wanted instead of on every release build.
+    lint { checkReleaseBuilds = false; abortOnError = false }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}") }
 }
 

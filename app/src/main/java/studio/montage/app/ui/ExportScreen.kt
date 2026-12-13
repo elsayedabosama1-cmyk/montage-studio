@@ -155,7 +155,8 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
             BtnRow(Lang.t("مشاركة", "Share") to {
                 if (!shareVideo(ctx, f)) vm.message = Lang.t("مش قادر أفتح قائمة المشاركة على الجهاز ده", "Could not open the share sheet on this device")
             }, Lang.t("حفظ فى الاستوديو", "Save to gallery") to {
-                if (!saveToGallery(ctx, f)) vm.message = if (Build.VERSION.SDK_INT < 29)
+                if (saveToGallery(ctx, f)) vm.message = Lang.t("اتحفظ فى الاستوديو: Movies/MontageStudio", "Saved to the gallery: Movies/MontageStudio")
+                else vm.message = if (Build.VERSION.SDK_INT < 29)
                     Lang.t("الحفظ فى الاستوديو محتاج أندرويد ١٠ أو أحدث. استخدم مشاركة", "Saving to the gallery needs Android 10 or newer. Use Share")
                 else Lang.t("مش قادر أحفظ الملف فى الاستوديو", "Could not save the file to the gallery")
             })

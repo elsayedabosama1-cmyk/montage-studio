@@ -43,7 +43,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () 
             }
         }
         SectionTitle(Lang.t("الأزرار", "Controls"))
-        Btn(Lang.t("فحص الأزرار — كل زرار بيعمل إيه", "Control check — what every button does"),
+        Btn(Lang.t("فحص التصدير — قياس حقيقى لمقاسات الملفات", "Export check — real measurements of the output files"),
             Modifier.fillMaxWidth(), primary = true) { onDiagnostics() }
         Hint(Lang.t("الشاشة دى بتوريك كل زرار فى التطبيق وحالته، وبتقدر تشغّلهم كلهم على المشروع الحالى وتشوف النتيجة.",
             "That screen lists every control with its state, and can run them all against the current project and show the result."))

@@ -57,7 +57,7 @@ fun DiagnosticsScreen(vm: EditorViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Bg)) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn(Lang.t("رجوع", "Back")) { onBack() }
-            Text(Lang.t("فحص الأزرار", "Control check"), style = MaterialTheme.typography.titleMedium,
+            Text(Lang.t("فحص التصدير", "Export check"), style = MaterialTheme.typography.titleMedium,
                 color = Accent, modifier = Modifier.padding(start = 10.dp))
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp)) {

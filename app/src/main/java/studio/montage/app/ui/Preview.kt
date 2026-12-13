@@ -123,14 +123,14 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                     p.stickers.filter { vm.playheadMs >= it.startMs && vm.playheadMs < it.endMs }.forEach { st ->
                         val bmp = rememberBitmap(st.uri)
                         if (bmp != null) {
-                            val side = (st.scale.coerceIn(0.05f, 1f) * w)
-                            val px = side * (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
+                            val (sw, sh) = studio.montage.app.model.StickerGeometry
+                                .sizePx(st.scale, constraints.maxWidth, constraints.maxHeight, bmp.width, bmp.height)
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = st.name,
                                 modifier = Modifier
                                     .offset { IntOffset((st.x * w / 2f).roundToInt(), (-st.y * h / 2f).roundToInt()) }
-                                    .size(with(density) { px.toDp() }, with(density) { side.toDp() }),
+                                    .size(with(density) { sw.toDp() }, with(density) { sh.toDp() }),
                                 contentScale = ContentScale.Fit
                             )
                         }

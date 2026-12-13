@@ -85,8 +85,6 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) 
             Box(Modifier.weight(1f))
             Btn(Lang.t("قص هنا", "Split"), glyph = "✂") { vm.runAction("split") }
             Box(Modifier.padding(3.dp))
-            Btn(Lang.t("قص ذكى", "AI cut"), glyph = "✨") { vm.analyseAndSmartCut() }
-            Box(Modifier.padding(3.dp))
             GlyphButton(if (showTimeline) "▾" else "▴", Lang.t("الشريط", "Timeline")) { showTimeline = !showTimeline }
         }
 
