@@ -68,7 +68,7 @@ fun FastEditScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) 
         SliderRow(Lang.t("طول الفيديو", "Video length"), targetSec, 5f..90f,
             { targetSec = it }, {}, fmt = { "${it.toInt()}s" })
         SectionTitle(Lang.t("٤ العنوان", "4  Title"))
-        OutlinedTextField(value = title, onValueChange = { title = it },
+        OutlinedTextField(value = title, onValueChange = { if (it.length <= 80) title = it },
             label = { Text(Lang.t("عنوان يظهر فى البداية (اختيارى)", "Opening title (optional)")) },
             modifier = Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

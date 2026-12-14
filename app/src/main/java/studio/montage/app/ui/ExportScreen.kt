@@ -82,7 +82,7 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
                 .clickable { quality = q }.padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(q.label, style = MaterialTheme.typography.bodyMedium, color = if (selected) Accent else OnDark)
-                Text(ltr("$qw×$qh · ${(o.bitrate(p.aspect) / 1_000_000f).toInt()} Mbps"),
+                Text(ltr("$qw×$qh · ${String.format("%.1f", o.bitrate(p.aspect) / 1_000_000f)} Mbps"),
                     style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }

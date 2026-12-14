@@ -37,6 +37,18 @@ object ColorPresets {
 }
 
 object FastEdit {
+    /** The opening title is the first sentence, and never more than [TITLE_MAX] characters. */
+    const val TITLE_MAX = 60
+
+    fun openingTitle(raw: String?): String {
+        val s = (raw ?: "").trim()
+        if (s.isEmpty()) return ""
+        val firstLine = s.lineSequence().firstOrNull()?.trim().orEmpty()
+        val firstSentence = firstLine.split('،', '.', '!', '؟', '?').firstOrNull()?.trim().orEmpty()
+        val pick = if (firstSentence.isNotBlank()) firstSentence else firstLine
+        return if (pick.length <= TITLE_MAX) pick else pick.take(TITLE_MAX).trimEnd() + "…"
+    }
+
     /**
      * Assemble a first cut from [media] (already probed clips, in the order given).
      * - total length is [targetMs] (0 = natural length at template pace)
@@ -46,7 +58,11 @@ object FastEdit {
     fun assemble(media: List<Clip>, template: Template, targetMs: Long, beats: List<Long>, title: String?, hookStartMs: Long? = null, aspect: Aspect? = null): Project {
         if (media.isEmpty()) return Project(aspect = aspect ?: template.aspect, color = template.color, transitionMs = template.transitionMs)
         val n = media.size
-        val total = if (targetMs > 0) targetMs else minOf(n * template.segmentMs, media.sumOf { if (it.kind == MediaKind.IMAGE) template.segmentMs else it.sourceDurationMs })
+        // A still picture gets a short slot, and a video cannot give more than it has. The requested
+        // length may shorten the cut; it may never stretch one photo into a 90 second video.
+        val maxSegment = if (media.all { it.kind == MediaKind.IMAGE }) maxOf(template.segmentMs, 3000L) else maxOf(template.segmentMs, 6000L)
+        val cap = minOf(n * maxSegment, media.sumOf { if (it.kind == MediaKind.IMAGE) maxSegment else it.sourceDurationMs })
+        val total = if (targetMs > 0) minOf(targetMs, cap) else cap
         // Boundaries: equal split, snapped to the nearest beat within 40% of a segment.
         val equal = (1 until n).map { total * it / n }
         val bounds = if (template.beatSync && beats.isNotEmpty()) equal.map { e ->
@@ -68,7 +84,7 @@ object FastEdit {
             }
             p = Edit.addToMain(p, clip)
         }
-        val t = title ?: ""
+        val t = openingTitle(title)
         if (t.isNotBlank()) p = Edit.addText(p, TextItem(text = t, startMs = 300, endMs = minOf(total, 3300), sizeSp = template.titleSize, posY = template.titleY))
         return p
     }

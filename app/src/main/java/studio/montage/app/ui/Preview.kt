@@ -71,6 +71,12 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
             else Modifier.fillMaxHeight().aspectRatio(ratio)
             Box(shape.background(Color.Black)) {
                 // --- the video itself ---
+                val clipTransform = Modifier.fillMaxSize().graphicsLayer {
+                    val s = cur?.scale?.coerceIn(1f, 4f) ?: 1f
+                    scaleX = s; scaleY = s
+                    translationX = -(cur?.cropX ?: 0.5f).let { (it - 0.5f) * size.width * s }
+                    translationY = -(cur?.cropY ?: 0.5f).let { (it - 0.5f) * size.height * s }
+                }
                 AndroidView(
                     factory = { ctx ->
                         (LayoutInflater.from(ctx).inflate(studio.montage.app.R.layout.preview_player, null) as PlayerView).apply {
@@ -79,13 +85,21 @@ fun Preview(vm: EditorViewModel, modifier: Modifier = Modifier) {
                             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                         }
                     },
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        val s = cur?.scale?.coerceIn(1f, 4f) ?: 1f
-                        scaleX = s; scaleY = s
-                        translationX = -(cur?.cropX ?: 0.5f).let { (it - 0.5f) * size.width * s }
-                        translationY = -(cur?.cropY ?: 0.5f).let { (it - 0.5f) * size.height * s }
-                    }
+                    modifier = clipTransform
                 )
+                // A still image is drawn here, cropped to fill the frame. The player's own image view
+                // sized itself to the photo's aspect and left a strip at the top of the canvas.
+                if (cur != null && cur.kind == studio.montage.app.model.MediaKind.IMAGE) {
+                    val still = rememberBitmap(cur.uri)
+                    if (still != null) {
+                        Image(
+                            bitmap = still.asImageBitmap(),
+                            contentDescription = cur.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = clipTransform
+                        )
+                    }
+                }
                 if (p.main.clips.isEmpty()) {
                     Text(Lang.t("أضف فيديو أو صور للبدء", "Add video or photos to start"),
                         color = Muted, style = MaterialTheme.typography.bodyMedium)
