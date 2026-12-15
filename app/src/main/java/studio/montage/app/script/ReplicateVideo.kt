@@ -95,7 +95,7 @@ class ReplicateVideoProvider(private val context: Context) {
                             val result = status.opt("output")
                             resultUrl = when (result) {
                                 is String -> result
-                                is JSONArray -> (0 until result.length()).mapNotNull { result.optString(it).takeIf(String::isNotBlank) }.firstOrNull()
+                                is JSONArray -> (0 until result.length()).mapNotNull { result.optString(it).takeIf { value -> value.isNotBlank() } }.firstOrNull()
                                 else -> null
                             }
                             break
