@@ -264,7 +264,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 Text(Lang.t("اختياري عبر Replicate. قد يستهلك رصيدًا حسب الموديل وحسابك.", "Optional via Replicate. This may consume credits depending on your model and account."),
                     style = MaterialTheme.typography.labelSmall, color = Muted)
             }
-            Switch(checked = aiVideo, onCheckedChange = { if (!busy) aiVideo = it })
+            Switch(checked = aiVideo, onCheckedChange = { if (!busy) { aiVideo = it; if (it) aiImages = true } })
         }
         if (aiVideo) {
             OutlinedTextField(value = replicateToken, onValueChange = { replicateToken = it; Secrets.put(ctx, "replicate_token", it) }, singleLine = true,
