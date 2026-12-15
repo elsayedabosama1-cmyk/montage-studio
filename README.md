@@ -1,6 +1,6 @@
 > **حالة المستودع / Repository status**
 >
-> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.11.3 (versionCode 11)**. `master` is the canonical branch; `main` is synchronized with it.
+> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.12.0 (versionCode 12)**. `master` is the canonical branch; `main` is synchronized with it.
 >
 > - Package: `studio.montage.app`; minSdk 26, targetSdk 34.
 > - The production signing key `montage-release.jks` and `keystore.properties` are intentionally kept outside Git. A signed production build requires the owner's private backup.
@@ -15,7 +15,7 @@
 Personal Android video editor built with Kotlin + Jetpack Compose.
 
 - الحزمة (package): `studio.montage.app`
-- الإصدار الحالي في Gradle: 0.11.3 (versionCode 11)
+- الإصدار الحالي في Gradle: 0.12.0 (versionCode 12)
 - أقل إصدار مدعوم: Android 8.0 (API 26) — الهدف: API 34
 - التحرير والمعاينة والتصدير محليًا؛ ميزة «من نص» تستخدم الإنترنت فقط للخدمات الاختيارية.
 
