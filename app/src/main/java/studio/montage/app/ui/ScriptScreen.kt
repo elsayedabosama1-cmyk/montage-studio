@@ -33,15 +33,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.getWorkInfoByIdFlow
 import androidx.work.workDataOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -143,16 +141,20 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
         busy = true
         status = Lang.t("بدأ الإنتاج في الخلفية. يمكنك متابعة استخدام الهاتف.", "Production started in the background. You can keep using your phone.")
         job = scope.launch {
-            val info = WorkManager.getInstance(ctx).getWorkInfoByIdFlow(work.id)
-                .onEach { current ->
-                    current?.progress?.getString("status")?.let { status = it }
+            var info: androidx.work.WorkInfo? = null
+            while (info == null || !info.state.isFinished) {
+                info = withContext(Dispatchers.IO) {
+                    WorkManager.getInstance(ctx).getWorkInfoById(work.id).get()
                 }
-                .first { it?.state?.isFinished == true } ?: return@launch
+                info?.progress?.getString("status")?.let { status = it }
+                if (info == null || !info.state.isFinished) delay(1000)
+            }
+            val finishedInfo = info ?: return@launch
             busy = false
             activeWorkId = null
-            when (info.state) {
+            when (finishedInfo.state) {
                 androidx.work.WorkInfo.State.SUCCEEDED -> {
-                    val projectId = info.outputData.getString("projectId")
+                    val projectId = finishedInfo.outputData.getString("projectId")
                     val project = projectId?.let { ProjectStore(ctx).load(it) }
                     if (project != null) {
                         vm.load(project)
@@ -163,7 +165,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                         status = Lang.t("اكتمل الإنتاج لكن تعذّر تحميل المشروع المحفوظ.", "Production completed but the saved project could not be loaded.")
                     }
                 }
-                androidx.work.WorkInfo.State.FAILED -> status = info.outputData.getString("error")
+                androidx.work.WorkInfo.State.FAILED -> status = finishedInfo.outputData.getString("error")
                     ?: Lang.t("فشل الإنتاج. يمكنك المحاولة مرة أخرى.", "Production failed. You can try again.")
                 androidx.work.WorkInfo.State.CANCELLED -> status = Lang.t("تم إلغاء الإنتاج.", "Production was cancelled.")
                 else -> status = Lang.t("انتهت مهمة الإنتاج بحالة غير متوقعة.", "Production ended unexpectedly.")
