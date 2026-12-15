@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import studio.montage.app.model.Project
 @Composable
 fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onFastEdit: () -> Unit,
                onScript: () -> Unit, onBrand: () -> Unit, onSettings: () -> Unit, onDiagnostics: () -> Unit) {
+    LaunchedEffect(Unit) { vm.refreshProjects() }
     var newName by remember { mutableStateOf("") }
     var askName by remember { mutableStateOf(false) }
 
