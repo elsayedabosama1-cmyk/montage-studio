@@ -24,6 +24,7 @@ object ScriptProduction {
         cloudflareToken: String,
         progress: suspend (String) -> Unit
     ): Project {
+        if (aiVideo && !aiImages) error("AI video requires generated scene images")
         if (aiVideo && (Secrets.get(ctx, "replicate_token").isBlank() || Secrets.get(ctx, "replicate_model").isBlank())) {
             error("Replicate settings are incomplete")
         }
@@ -83,16 +84,22 @@ object ScriptProduction {
                 var videoUri: String? = null
                 var videoMs = 0L
                 if (videoProvider != null) {
-                    progress("مشهد ${i + 1} من ${usable.size}: فيديو AI — قد يستهلك رصيدًا")
-                    val video = File(dir, "scene_$i.mp4")
-                    val ok = videoProvider.generate(img, s.prompt.ifBlank { narration }, aspect.ratio < 1f, video)
-                    if (ok) {
-                        videoMs = Narrator.durationMs(video)
-                        if (videoMs > 0) {
-                            videoUri = Uri.fromFile(video).toString()
-                            videosMade++
+                    if (!imageOk) {
+                        // Never spend video-generation credits animating a placeholder image.
+                        videosFailed++
+                        progress("مشهد ${i + 1}: تم تخطي فيديو AI لأن الصورة لم تُنشأ")
+                    } else {
+                        progress("مشهد ${i + 1} من ${usable.size}: فيديو AI — قد يستهلك رصيدًا")
+                        val video = File(dir, "scene_$i.mp4")
+                        val ok = videoProvider.generate(img, s.prompt.ifBlank { narration }, aspect.ratio < 1f, video)
+                        if (ok) {
+                            videoMs = Narrator.durationMs(video)
+                            if (videoMs > 0) {
+                                videoUri = Uri.fromFile(video).toString()
+                                videosMade++
+                            } else videosFailed++
                         } else videosFailed++
-                    } else videosFailed++
+                    }
                 }
                 assets += SceneAsset(narration, Uri.fromFile(img).toString(), audioUri, audioMs, videoUri, videoMs)
             }
