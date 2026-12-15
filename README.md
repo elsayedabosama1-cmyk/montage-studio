@@ -1,6 +1,6 @@
 > **حالة المستودع / Repository status**
 >
-> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.11.3 (versionCode 11)**. `master` is the canonical branch; `main` is synchronized with it.
+> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.12.0 (versionCode 12)**. `master` is the canonical branch; `main` is synchronized with it.
 >
 > - Package: `studio.montage.app`; minSdk 26, targetSdk 34.
 > - The production signing key `montage-release.jks` and `keystore.properties` are intentionally kept outside Git. A signed production build requires the owner's private backup.
@@ -15,7 +15,7 @@
 Personal Android video editor built with Kotlin + Jetpack Compose.
 
 - الحزمة (package): `studio.montage.app`
-- الإصدار الحالي في Gradle: 0.11.3 (versionCode 11)
+- الإصدار الحالي في Gradle: 0.12.0 (versionCode 12)
 - أقل إصدار مدعوم: Android 8.0 (API 26) — الهدف: API 34
 - التحرير والمعاينة والتصدير محليًا؛ ميزة «من نص» تستخدم الإنترنت فقط للخدمات الاختيارية.
 
@@ -49,6 +49,18 @@ Personal Android video editor built with Kotlin + Jetpack Compose.
 
 ### الاستوديو الصوتى
 مسار صوت مستقل، إضافة موسيقى أو مؤثرات، مستوى الصوت، ظهور/اختفاء، بداية المقطع، كتم المسار. الفراغات بتتملى صمت مولّد وقت التصدير.
+
+### استوديو إنتاج الفيديو الذكي — دمج NOVA VIDEO AI وVideo Maker
+مسار موحد داخل Montage Studio: كتابة أو استيراد TXT، تقسيم المشاهد، تعديل التعليق ووصف الصورة، ثم مراجعة لوحة المشاهد واعتمادها يدويًا قبل تشغيل أي محرك إنتاج.
+- صوت مصري: Edge Shakir/Salma، Azure Shakir/Salma، أو صوت الجهاز كخيار محلي.
+- صور: Cloudflare Workers AI FLUX عند إدخال بيانات الحساب، مع Pollinations كخيار مجاني احتياطي وصور بديلة عند الفشل.
+- فيديو متحرك: Replicate image-to-video اختياري. قد يستهلك رصيدًا؛ لا يُرسل أي طلب قبل الاعتماد النهائي وتأكيد بدء الإنتاج.
+- موسيقى خلفية هادئة أصلية تُولّد محليًا، وترجمات متزامنة قابلة للتعديل داخل المحرر.
+- الإنتاج يعمل في الخلفية عبر WorkManager مع إشعار تقدم. المشروع الناتج يُحفظ مباشرة داخل مكتبة Montage Studio ويُفتح في المحرر الرئيسي.
+- مقاطع AI القصيرة تُستكمل بصورة ثابتة حتى لا ينقطع التعليق الصوتي، وصوت الفيديو المولّد يُكتم لتجنب تداخله مع التعليق.
+- حد مدة السيناريو التقديري 180 ثانية. إعادة المحاولة المدفوعة لا تتم تلقائيًا إذا انقطع العامل؛ راجع حالة حساب مزود الفيديو أولًا.
+
+المشروعان المنفصلان لم يعودا مطلوبين كواجهتين مستقلتين: وظائف الإنتاج انتقلت إلى هذا المسار، بينما يبقى المحرر والتصدير في Montage Studio هما المسار النهائي.
 
 ### التحليل الذكي المحلي
 تحليل الصوت: كشف الضربات، تقدير الإيقاع BPM، كشف الصمت، أقوى لحظة (hook)، الجهارة dBFS، والتشويه.

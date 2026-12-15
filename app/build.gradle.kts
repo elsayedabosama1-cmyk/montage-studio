@@ -16,8 +16,8 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.11.3"
+        versionCode = 12
+        versionName = "0.12.0"
     }
 
     signingConfigs {
@@ -62,6 +62,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
     testImplementation("org.json:json:20231013")
     val media3 = "1.3.1"
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))

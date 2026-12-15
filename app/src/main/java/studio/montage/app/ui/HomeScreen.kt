@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import studio.montage.app.model.Project
 @Composable
 fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onFastEdit: () -> Unit,
                onScript: () -> Unit, onBrand: () -> Unit, onSettings: () -> Unit, onDiagnostics: () -> Unit) {
+    LaunchedEffect(Unit) { vm.refreshProjects() }
     var newName by remember { mutableStateOf("") }
     var askName by remember { mutableStateOf(false) }
 
@@ -44,7 +46,7 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onFastEdit: () -> 
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(Lang.t("مشروع جديد", "New project"), Modifier.weight(1f), primary = true) { askName = true }
             Btn(Lang.t("مونتاج سريع", "Fast edit"), Modifier.weight(1f)) { onFastEdit() }
-            Btn(Lang.t("من سيناريو", "From script"), Modifier.weight(1f)) { onScript() }
+            Btn(Lang.t("استوديو إنتاج الفيديو", "AI video studio"), Modifier.weight(1f)) { onScript() }
         }
         Btn(Lang.t("فحص التصدير", "Export check"), Modifier.fillMaxWidth(), glyph = "✓") { onDiagnostics() }
         Text(Lang.t("مشاريعى", "My projects"), style = MaterialTheme.typography.titleSmall, color = OnDark,
