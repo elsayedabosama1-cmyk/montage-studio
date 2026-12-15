@@ -53,6 +53,8 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var aspect by remember { mutableStateOf(Aspect.R9x16) }
     var aiImages by remember { mutableStateOf(false) }
     var aiVideo by remember { mutableStateOf(false) }
+    var autoMusic by remember { mutableStateOf(true) }
+    var captionsEnabled by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
     var voice by remember { mutableStateOf(VoiceChoice.EDGE_SHAKIR) }
     var azureKey by remember { mutableStateOf(Secrets.get(ctx, "azure_key")) }
@@ -101,7 +103,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             val narrator = Narrator(ctx)
             try {
                 val res = generate(
-                    ctx, narrator, reviewScenes, aspect, aiImages, aiVideo, name, voice,
+                    ctx, narrator, reviewScenes, aspect, aiImages, aiVideo, autoMusic, captionsEnabled, name, voice,
                     replicateToken, replicateModel, replicateVersion, cloudflareAccount, cloudflareToken
                 ) { status = it }
                 vm.load(res.project)
@@ -216,12 +218,31 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 }
                 if (approved && !busy) {
                     Btn(Lang.t("اعتماد وبدء الإنتاج", "Approve and produce"), Modifier.weight(1f), primary = true) {
-                        if (aiVideo && (replicateToken.isBlank() || replicateModel.isBlank())) {
+                        if (estSec > ScriptParser.MAX_SECONDS) {
+                            status = Lang.t("اختصر السيناريو إلى 180 ثانية أو أقل قبل الإنتاج.", "Shorten the script to 180 seconds or less before production.")
+                        } else if (aiVideo && (replicateToken.isBlank() || replicateModel.isBlank())) {
                             status = Lang.t("أدخل مفتاح Replicate واسم الموديل أولًا.", "Enter the Replicate token and model first.")
                         } else confirmProduction = true
                     }
                 }
             }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(Lang.t("ترجمة تلقائية / عناوين المشاهد", "Automatic Arabic captions"), style = MaterialTheme.typography.bodyMedium, color = OnDark)
+                Text(Lang.t("إضافة التعليق المكتوب كترجمة متزامنة داخل المشروع.", "Adds synchronized narration captions to the editable project."),
+                    style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+            Switch(checked = captionsEnabled, onCheckedChange = { if (!busy) captionsEnabled = it })
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(Lang.t("موسيقى خلفية هادئة تلقائيًا", "Automatic ambient background music"), style = MaterialTheme.typography.bodyMedium, color = OnDark)
+                Text(Lang.t("نغمة أصلية مولدة محليًا، ويمكن كتمها أو حذفها من مسار الصوت.", "Original locally generated ambient audio; you can mute or remove it from the audio track."),
+                    style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+            Switch(checked = autoMusic, onCheckedChange = { if (!busy) autoMusic = it })
         }
 
         SectionTitle(Lang.t("المرحلة الثانية: محركات الإنتاج", "Stage 2: production engines"))
@@ -318,6 +339,8 @@ private suspend fun generate(
     aspect: Aspect,
     aiImages: Boolean,
     aiVideo: Boolean,
+    autoMusic: Boolean,
+    captionsEnabled: Boolean,
     name: String,
     voice: VoiceChoice,
     replicateToken: String,
@@ -394,7 +417,13 @@ private suspend fun generate(
         assets += SceneAsset(narration, android.net.Uri.fromFile(img).toString(), audioUri, audioMs, videoUri, videoMs)
     }
 
-    val r = ScriptBuilder.assemble(name, aspect, assets)
+    val musicUri = if (autoMusic && assets.isNotEmpty()) {
+        val musicFile = File(dir, "ambient.wav")
+        val musicDuration = assets.sumOf { ScriptBuilder.sceneMs(it) }
+        withContext(Dispatchers.IO) { AmbientMusic.write(musicFile, musicDuration) }
+        android.net.Uri.fromFile(musicFile).toString()
+    } else null
+    val r = ScriptBuilder.assemble(name, aspect, assets, musicUri, captionsEnabled)
     val notes = ArrayList<String>()
     if (fellBack > 0) notes += Lang.t("الصوت المختار فشل في $fellBack مشهد", "The selected voice failed on $fellBack scene(s)")
     if (silent > 0) notes += Lang.t("$silent مشهد بدون صوت", "$silent scene(s) have no voice")
