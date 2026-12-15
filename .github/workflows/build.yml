@@ -4,22 +4,42 @@ on:
     branches: [master, 'merge/**']
     paths-ignore: ['**.md']
   workflow_dispatch:
+
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: montage-studio-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+
       - name: Unit tests and test APK
         run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
-      # نسخة تجريبية (studio.montage.app.debug) بتتسطّب جنب النسخة الموقّعة من غير ما تمسحها.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: montage-studio-test-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
+
+      # The account's Actions artifact storage quota is exhausted.
+      # Keep one replaceable debug APK in a separate private-repository prerelease.
+      - name: Publish latest test APK
+        if: github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk montage-studio-debug.apk
+          if gh release view ci-debug-latest >/dev/null 2>&1; then
+            gh release upload ci-debug-latest montage-studio-debug.apk --clobber
+          else
+            gh release create ci-debug-latest montage-studio-debug.apk \
+              --title "Montage Studio CI Debug APK" \
+              --notes "Latest automated debug build. Package: studio.montage.app.debug. This is a test build, not the signed production APK." \
+              --prerelease
+          fi
