@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +45,9 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var aspect by remember { mutableStateOf(Aspect.R9x16) }
     var aiImages by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var voice by remember { mutableStateOf(VoiceChoice.EDGE_SHAKIR) }
+    var azureKey by remember { mutableStateOf(Secrets.get(ctx, "azure_key")) }
+    var azureRegion by remember { mutableStateOf(Secrets.get(ctx, "azure_region")) }
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
 
@@ -87,6 +91,19 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 Btn(a.label, Modifier.weight(1f), primary = aspect == a) { if (!busy) aspect = a }
             }
         }
+        SectionTitle(Lang.t("الصوت", "Voice"))
+        VoiceChoice.values().toList().chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { v -> Btn(Lang.t(v.ar, v.en), Modifier.weight(1f), primary = voice == v) { if (!busy) voice = v } }
+            }
+        }
+        if (voice.azure) {
+            OutlinedTextField(value = azureKey, onValueChange = { azureKey = it; Secrets.put(ctx, "azure_key", it) }, singleLine = true,
+                enabled = !busy, visualTransformation = PasswordVisualTransformation(),
+                label = { Text(Lang.t("مفتاح Azure", "Azure key")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = azureRegion, onValueChange = { azureRegion = it; Secrets.put(ctx, "azure_region", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("المنطقة (eastus)", "Region (eastus)")) }, modifier = Modifier.fillMaxWidth())
+        }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(Lang.t("صور بالذكاء الاصطناعي", "AI pictures"), style = MaterialTheme.typography.bodyMedium, color = OnDark)
@@ -104,7 +121,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 job = scope.launch {
                     val narrator = Narrator(ctx)
                     try {
-                        val res = generate(ctx, narrator, scenes, aspect, aiImages, name) { status = it }
+                        val res = generate(ctx, narrator, scenes, aspect, aiImages, name, voice) { status = it }
                         vm.load(res.project); vm.saveNow()
                         status = res.note
                         busy = false
@@ -119,8 +136,8 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             }
         }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.labelSmall, color = OnDark, modifier = Modifier.padding(top = 8.dp))
-        Text(Lang.t("الصوت من صوت العربى المثبت على الموبايل. لو مفيش صوت عربى هيتعمل المشروع من غير صوت، وتقدر تسجل صوتك أو تضيف ملف صوت من المحرر.",
-            "Narration uses the phone's Arabic voice. If none is installed the project is built without voice and you can add audio in the editor."),
+        Text(Lang.t("شاكر وسلمى محتاجين نت، ونص التعليق بيتبعت لمايكروسوفت. الخدمة المجانية غير رسمية وممكن تقف. لو فشلت بيتستخدم صوت الموبايل.",
+            "Shakir and Salma need internet and send the narration to Microsoft. The free service is unofficial and may stop. If it fails, the phone voice is used."),
             style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
     }
 }
@@ -128,10 +145,13 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
 private data class Generated(val project: studio.montage.app.model.Project, val note: String)
 
 private suspend fun generate(ctx: android.content.Context, narrator: Narrator, scenes: List<ParsedScene>, aspect: Aspect,
-                             aiImages: Boolean, name: String, progress: (String) -> Unit): Generated {
+                             aiImages: Boolean, name: String, voice: VoiceChoice, progress: (String) -> Unit): Generated {
     val dir = File(ctx.filesDir, "script/" + System.currentTimeMillis()).apply { mkdirs() }
     val (w, h) = imageSize(aspect.w, aspect.h)
-    val voiceOk = narrator.available()
+    val phoneOk = narrator.available()
+    val online = voice.provider(ctx)
+    var fellBack = 0
+    var silent = 0
     var imagesFailed = 0
     val assets = ArrayList<SceneAsset>()
     val usable = scenes.filter { it.narration.isNotBlank() }
@@ -139,13 +159,28 @@ private suspend fun generate(ctx: android.content.Context, narrator: Narrator, s
         progress(Lang.t("مشهد ${i + 1} من ${usable.size}: الصوت", "Scene ${i + 1} of ${usable.size}: voice"))
         val narration = ScriptParser.stripEmoji(s.narration)
         var audioUri: String? = null; var audioMs = 0L
-        if (voiceOk) {
+        if (online != null) {
+            val f = File(dir, "v$i.mp3")
+            var ok = false
+            var tries = 0
+            while (!ok && tries < 3) {
+                ok = online.synthesize(narration, 1f, f)
+                if (!ok) kotlinx.coroutines.delay(1500L * ++tries)
+            }
+            if (ok) {
+                audioMs = Narrator.durationMs(f)
+                if (audioMs > 0) audioUri = android.net.Uri.fromFile(f).toString()
+            }
+            if (audioUri == null) fellBack++
+        }
+        if (audioUri == null && phoneOk) {
             val f = File(dir, "v$i.wav")
             if (withContext(Dispatchers.IO) { narrator.speak(narration, f) }) {
                 audioMs = Narrator.durationMs(f)
                 if (audioMs > 0) audioUri = android.net.Uri.fromFile(f).toString()
             }
         }
+        if (audioUri == null) silent++
         progress(Lang.t("مشهد ${i + 1} من ${usable.size}: الصورة", "Scene ${i + 1} of ${usable.size}: picture"))
         val img = File(dir, "i$i.jpg")
         var ok = false
@@ -155,7 +190,8 @@ private suspend fun generate(ctx: android.content.Context, narrator: Narrator, s
     }
     val r = ScriptBuilder.assemble(name, aspect, assets)
     val notes = ArrayList<String>()
-    if (!voiceOk) notes += Lang.t("مفيش صوت عربى على الموبايل: اتعمل بدون صوت", "No Arabic voice on this phone: built without voice")
+    if (fellBack > 0) notes += Lang.t("الصوت المختار فشل فى $fellBack مشهد", "The chosen voice failed on $fellBack scene(s)")
+    if (silent > 0) notes += Lang.t("$silent مشهد من غير صوت", "$silent scene(s) have no voice")
     if (imagesFailed > 0) notes += Lang.t("$imagesFailed صورة فشلت واتحط بدالها صور بديلة", "$imagesFailed picture(s) failed and got placeholders")
     if (r.overLimit) notes += Lang.t("المدة ${r.totalMs / 1000}s أكتر من 3 دقايق", "Length ${r.totalMs / 1000}s is over 3 minutes")
     return Generated(r.project, notes.joinToString(" · ").ifBlank { Lang.t("تم", "Done") })

@@ -60,6 +60,8 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     testImplementation("org.json:json:20231013")
     val media3 = "1.3.1"
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
