@@ -60,6 +60,8 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var replicateToken by remember { mutableStateOf(Secrets.get(ctx, "replicate_token")) }
     var replicateModel by remember { mutableStateOf(Secrets.get(ctx, "replicate_model")) }
     var replicateVersion by remember { mutableStateOf(Secrets.get(ctx, "replicate_version")) }
+    var cloudflareAccount by remember { mutableStateOf(Secrets.get(ctx, "cf_account")) }
+    var cloudflareToken by remember { mutableStateOf(Secrets.get(ctx, "cf_token")) }
     var reviewScenes by remember { mutableStateOf<List<ParsedScene>>(emptyList()) }
     var reviewReady by remember { mutableStateOf(false) }
     var approved by remember { mutableStateOf(false) }
@@ -100,7 +102,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             try {
                 val res = generate(
                     ctx, narrator, reviewScenes, aspect, aiImages, aiVideo, name, voice,
-                    replicateToken, replicateModel, replicateVersion
+                    replicateToken, replicateModel, replicateVersion, cloudflareAccount, cloudflareToken
                 ) { status = it }
                 vm.load(res.project)
                 vm.saveNow()
@@ -246,6 +248,16 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             }
             Switch(checked = aiImages, onCheckedChange = { if (!busy) aiImages = it })
         }
+        if (aiImages) {
+            OutlinedTextField(value = cloudflareAccount, onValueChange = { cloudflareAccount = it; Secrets.put(ctx, "cf_account", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("Cloudflare Account ID (اختياري)", "Cloudflare Account ID (optional)")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = cloudflareToken, onValueChange = { cloudflareToken = it; Secrets.put(ctx, "cf_token", it) }, singleLine = true,
+                enabled = !busy, visualTransformation = PasswordVisualTransformation(),
+                label = { Text(Lang.t("Cloudflare API Token (اختياري)", "Cloudflare API Token (optional)")) }, modifier = Modifier.fillMaxWidth())
+            Text(Lang.t("عند إدخال بيانات Cloudflare تُستخدم FLUX لتوليد الصور، وإذا لم تتوفر تُجرّب الخدمة المجانية البديلة.",
+                "When Cloudflare credentials are supplied, FLUX generates images; otherwise the free fallback provider is tried."),
+                style = MaterialTheme.typography.labelSmall, color = Muted)
+        }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(Lang.t("تحويل الصور إلى مقاطع فيديو AI", "Generate AI video clips"), style = MaterialTheme.typography.bodyMedium, color = OnDark)
@@ -311,6 +323,8 @@ private suspend fun generate(
     replicateToken: String,
     replicateModel: String,
     replicateVersion: String,
+    cloudflareAccount: String,
+    cloudflareToken: String,
     progress: (String) -> Unit
 ): Generated {
     if (aiVideo && (replicateToken.isBlank() || replicateModel.isBlank())) error("Replicate settings are incomplete")
@@ -357,7 +371,7 @@ private suspend fun generate(
         progress(Lang.t("مشهد ${i + 1} من ${usable.size}: الصورة", "Scene ${i + 1} of ${usable.size}: picture"))
         val img = File(dir, "i$i.jpg")
         var imageOk = false
-        if (aiImages) imageOk = SceneImages.generate(s.prompt.ifBlank { narration }, w, h, i + 1, img)
+        if (aiImages) imageOk = SceneImages.generate(s.prompt.ifBlank { narration }, w, h, i + 1, img, cloudflareAccount, cloudflareToken)
         if (!imageOk) {
             if (aiImages) imagesFailed++
             withContext(Dispatchers.IO) { SceneImages.placeholder(w, h, i, img) }
