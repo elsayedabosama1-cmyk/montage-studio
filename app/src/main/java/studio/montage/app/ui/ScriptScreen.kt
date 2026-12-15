@@ -71,6 +71,11 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var replicateToken by remember { mutableStateOf(Secrets.get(ctx, "replicate_token")) }
     var replicateModel by remember { mutableStateOf(Secrets.get(ctx, "replicate_model")) }
     var replicateVersion by remember { mutableStateOf(Secrets.get(ctx, "replicate_version")) }
+    var replicateImageField by remember { mutableStateOf(Secrets.get(ctx, "replicate_image_field").ifBlank { "image" }) }
+    var replicatePromptField by remember { mutableStateOf(Secrets.get(ctx, "replicate_prompt_field").ifBlank { "prompt" }) }
+    var replicateDurationField by remember { mutableStateOf(Secrets.get(ctx, "replicate_duration_field").ifBlank { "duration" }) }
+    var replicateAspectField by remember { mutableStateOf(Secrets.get(ctx, "replicate_aspect_field").ifBlank { "aspect_ratio" }) }
+    var replicatePollMs by remember { mutableStateOf(Secrets.get(ctx, "replicate_poll_ms").ifBlank { "3000" }) }
     var cloudflareAccount by remember { mutableStateOf(Secrets.get(ctx, "cf_account")) }
     var cloudflareToken by remember { mutableStateOf(Secrets.get(ctx, "cf_token")) }
     var reviewScenes by remember { mutableStateOf<List<ParsedScene>>(emptyList()) }
@@ -346,6 +351,16 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 enabled = !busy, label = { Text(Lang.t("اسم الموديل owner/model", "Model owner/model")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = replicateVersion, onValueChange = { replicateVersion = it; Secrets.put(ctx, "replicate_version", it) }, singleLine = true,
                 enabled = !busy, label = { Text(Lang.t("Model version (اختياري)", "Model version (optional)")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = replicateImageField, onValueChange = { replicateImageField = it; Secrets.put(ctx, "replicate_image_field", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("اسم حقل الصورة في الموديل", "Model image input field")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = replicatePromptField, onValueChange = { replicatePromptField = it; Secrets.put(ctx, "replicate_prompt_field", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("اسم حقل الوصف", "Model prompt input field")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = replicateDurationField, onValueChange = { replicateDurationField = it; Secrets.put(ctx, "replicate_duration_field", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("اسم حقل المدة", "Model duration input field")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = replicateAspectField, onValueChange = { replicateAspectField = it; Secrets.put(ctx, "replicate_aspect_field", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("اسم حقل المقاس", "Model aspect input field")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = replicatePollMs, onValueChange = { replicatePollMs = it; Secrets.put(ctx, "replicate_poll_ms", it) }, singleLine = true,
+                enabled = !busy, label = { Text(Lang.t("فاصل متابعة التوليد بالمللي ثانية", "Polling interval in milliseconds")) }, modifier = Modifier.fillMaxWidth())
             Text(Lang.t("تنبيه: إرسال طلب التوليد قد يخصم رصيدًا. لن يُرسل أي طلب إلا بعد اعتمادك النهائي والضغط على تأكيد البدء.",
                 "Warning: submitting generation requests may consume credits. No request is sent until you approve and confirm the start."),
                 style = MaterialTheme.typography.labelSmall, color = Accent)
