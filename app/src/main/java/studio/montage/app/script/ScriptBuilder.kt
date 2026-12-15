@@ -65,9 +65,10 @@ object ScriptBuilder {
             if (captionsEnabled) for (c in captions(s.narration, t, speech)) p = Edit.addText(p, c)
             t += d
         }
-        if (!musicUri.isNullOrBlank() && t > 0L) {
+        val musicMs = minOf(t, MAX_MS)
+        if (!musicUri.isNullOrBlank() && musicMs > 0L) {
             p = Edit.addClip(p, audioTrackId, Clip(uri = musicUri, kind = MediaKind.AUDIO, name = "ambient music",
-                sourceDurationMs = t, inMs = 0, outMs = t, startMs = 0, volume = 0.12f))
+                sourceDurationMs = musicMs, inMs = 0, outMs = musicMs, startMs = 0, volume = 0.12f))
         }
         return BuildResult(p, t, t > MAX_MS)
     }
