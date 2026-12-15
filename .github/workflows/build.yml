@@ -1,7 +1,7 @@
 name: build-apk
 on:
   push:
-    branches: [main, 'merge/**']
+    branches: [master, 'merge/**']
     paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
