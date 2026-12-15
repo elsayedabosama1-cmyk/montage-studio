@@ -26,6 +26,11 @@ class ScriptProductionWorker(context: Context, params: WorkerParameters) : Corou
         setForeground(foregroundInfo())
         return try {
             val request = JSONObject(requestFile.readText())
+            // WorkManager may restart a worker after process death. Do not silently resubmit
+            // potentially billable Replicate predictions on an automatic retry.
+            if (runAttemptCount > 0 && request.optBoolean("aiVideo")) {
+                return Result.failure(workDataOf("error" to "توقف إنتاج فيديو AI قبل اكتماله. لم تتم إعادة إرسال طلبات مدفوعة تلقائيًا؛ راجع رصيدك قبل بدء محاولة جديدة."))
+            }
             val sceneArray = request.optJSONArray("scenes") ?: return Result.failure(workDataOf("error" to "No approved scenes"))
             val scenes = (0 until sceneArray.length()).map { i ->
                 val s = sceneArray.getJSONObject(i)
