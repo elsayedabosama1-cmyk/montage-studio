@@ -109,7 +109,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     fun startProduction() {
         confirmProduction = false
         val requestDir = File(ctx.filesDir, "production").apply { mkdirs() }
-        val requestFile = File(requestDir, "request_\${UUID.randomUUID()}.json")
+        val requestFile = File(requestDir, "request_${UUID.randomUUID()}.json")
         val sceneJson = JSONArray()
         reviewScenes.forEach { scene ->
             sceneJson.put(JSONObject()
@@ -138,7 +138,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             .setInputData(workDataOf("requestPath" to requestFile.absolutePath))
             .build()
         activeWorkId = work.id
-        WorkManager.getInstance(ctx).enqueueUniqueWork("montage-production-\${work.id}", ExistingWorkPolicy.KEEP, work)
+        WorkManager.getInstance(ctx).enqueueUniqueWork("montage-production-${work.id}", ExistingWorkPolicy.KEEP, work)
         busy = true
         status = Lang.t("بدأ الإنتاج في الخلفية. يمكنك متابعة استخدام الهاتف.", "Production started in the background. You can keep using your phone.")
         job = scope.launch {
