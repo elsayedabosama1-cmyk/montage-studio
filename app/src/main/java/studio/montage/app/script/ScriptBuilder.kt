@@ -50,7 +50,7 @@ object ScriptBuilder {
             val videoMs = if (!s.videoUri.isNullOrBlank() && s.videoMs > 0) minOf(s.videoMs, d) else 0L
             if (videoMs > 0) {
                 p = Edit.addToMain(p, Clip(uri = s.videoUri!!, kind = MediaKind.VIDEO, name = "scene ${i + 1} AI video",
-                    sourceDurationMs = s.videoMs, inMs = 0, outMs = videoMs))
+                    sourceDurationMs = s.videoMs, inMs = 0, outMs = videoMs, muted = true))
             }
             val stillMs = d - videoMs
             if (stillMs > 0 || videoMs == 0L) {
