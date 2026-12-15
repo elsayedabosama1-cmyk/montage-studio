@@ -2,24 +2,25 @@ package studio.montage.app.script
 
 import studio.montage.app.model.*
 
-/** One scene after generation: the picture, the narration audio (if any) and how long it lasts. */
+/** Assets prepared for one approved storyboard scene. */
 data class SceneAsset(
     val narration: String,
     val imageUri: String,
     val audioUri: String?,
     val audioMs: Long,
+    val videoUri: String? = null,
+    val videoMs: Long = 0L,
 )
 
 data class BuildResult(val project: Project, val totalMs: Long, val overLimit: Boolean)
 
-/** Turns generated scenes into an ordinary Montage project: image clips on the main track, narration on the audio track, captions as text. */
+/** Turns generated scenes into a normal editable Montage project. */
 object ScriptBuilder {
     const val TAIL_MS = 400L
     const val MIN_SCENE_MS = 1500L
     const val MAX_MS = ScriptParser.MAX_SECONDS * 1000L
     private const val CAPTION_WORDS = 6
 
-    /** How long a scene lasts: its audio plus a short tail, or a reading-speed estimate when there is no audio. */
     fun sceneMs(s: SceneAsset): Long {
         val speech = if (s.audioUri != null && s.audioMs > 0) s.audioMs
         else (ScriptParser.wordCount(s.narration) / 2.5 * 1000).toLong()
@@ -36,13 +37,26 @@ object ScriptBuilder {
         }
     }
 
+    /**
+     * Generated AI video is used for the part of a scene it covers. A still image fills any
+     * remaining narration time, so short AI clips never truncate the voice or captions.
+     */
     fun assemble(name: String, aspect: Aspect, scenes: List<SceneAsset>): BuildResult {
         var p = Project(name = name.ifBlank { "Script" }, aspect = aspect)
         val audioTrackId = p.track(TrackType.AUDIO).first().id
         var t = 0L
         for ((i, s) in scenes.withIndex()) {
             val d = sceneMs(s)
-            p = Edit.addToMain(p, Clip(uri = s.imageUri, kind = MediaKind.IMAGE, name = "scene ${i + 1}", sourceDurationMs = d, inMs = 0, outMs = d))
+            val videoMs = if (!s.videoUri.isNullOrBlank() && s.videoMs > 0) minOf(s.videoMs, d) else 0L
+            if (videoMs > 0) {
+                p = Edit.addToMain(p, Clip(uri = s.videoUri!!, kind = MediaKind.VIDEO, name = "scene ${i + 1} AI video",
+                    sourceDurationMs = s.videoMs, inMs = 0, outMs = videoMs))
+            }
+            val stillMs = d - videoMs
+            if (stillMs > 0 || videoMs == 0L) {
+                p = Edit.addToMain(p, Clip(uri = s.imageUri, kind = MediaKind.IMAGE, name = "scene ${i + 1} image",
+                    sourceDurationMs = stillMs.coerceAtLeast(1L), inMs = 0, outMs = stillMs.coerceAtLeast(1L)))
+            }
             val speech = if (s.audioUri != null && s.audioMs > 0) s.audioMs else d - TAIL_MS
             if (s.audioUri != null && s.audioMs > 0) {
                 p = Edit.addClip(p, audioTrackId, Clip(uri = s.audioUri, kind = MediaKind.AUDIO, name = "voice ${i + 1}",
