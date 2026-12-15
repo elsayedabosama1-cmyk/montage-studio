@@ -60,6 +60,20 @@ class ScriptTest {
         assertTrue(first.all { it.isCaption })
     }
 
+    @Test fun generatedVideoClipsJoinTimelineAndStillImageFillsNarrationTail() {
+        val asset = SceneAsset("كلام طويل", "file:///still.jpg", "file:///voice.mp3", 4000,
+            "file:///motion.mp4", 2000)
+        val result = ScriptBuilder.assemble("ai video", Aspect.R9x16, listOf(asset))
+        val clips = result.project.main.clips
+        assertEquals(2, clips.size)
+        assertEquals(MediaKind.VIDEO, clips[0].kind)
+        assertEquals(2000L, clips[0].durationMs)
+        assertEquals(MediaKind.IMAGE, clips[1].kind)
+        assertEquals(2400L, clips[1].durationMs)
+        assertEquals(4400L, result.totalMs)
+        assertEquals(0L, result.project.track(TrackType.AUDIO).first().clips.single().startMs)
+    }
+
     @Test fun sceneWithoutAudioUsesReadingSpeedAndNoVoiceClip() {
         val r = ScriptBuilder.assemble("t", Aspect.R16x9, listOf(SceneAsset("كلمة ".repeat(10).trim(), "file:///a.jpg", null, 0)))
         assertEquals(4400L, r.project.main.clips[0].durationMs)
