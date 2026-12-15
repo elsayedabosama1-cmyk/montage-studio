@@ -41,7 +41,7 @@ object ScriptBuilder {
      * Generated AI video is used for the part of a scene it covers. A still image fills any
      * remaining narration time, so short AI clips never truncate the voice or captions.
      */
-    fun assemble(name: String, aspect: Aspect, scenes: List<SceneAsset>): BuildResult {
+    fun assemble(name: String, aspect: Aspect, scenes: List<SceneAsset>, musicUri: String? = null, captionsEnabled: Boolean = true): BuildResult {
         var p = Project(name = name.ifBlank { "Script" }, aspect = aspect)
         val audioTrackId = p.track(TrackType.AUDIO).first().id
         var t = 0L
@@ -62,8 +62,12 @@ object ScriptBuilder {
                 p = Edit.addClip(p, audioTrackId, Clip(uri = s.audioUri, kind = MediaKind.AUDIO, name = "voice ${i + 1}",
                     sourceDurationMs = s.audioMs, inMs = 0, outMs = s.audioMs, startMs = t))
             }
-            for (c in captions(s.narration, t, speech)) p = Edit.addText(p, c)
+            if (captionsEnabled) for (c in captions(s.narration, t, speech)) p = Edit.addText(p, c)
             t += d
+        }
+        if (!musicUri.isNullOrBlank() && t > 0L) {
+            p = Edit.addClip(p, audioTrackId, Clip(uri = musicUri, kind = MediaKind.AUDIO, name = "ambient music",
+                sourceDurationMs = t, inMs = 0, outMs = t, startMs = 0, volume = 0.12f))
         }
         return BuildResult(p, t, t > MAX_MS)
     }
