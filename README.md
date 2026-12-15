@@ -1,30 +1,30 @@
 > **حالة المستودع / Repository status**
 >
-> This repository was created on 8 December 2026 by importing `MontageStudio-0.9.2-source.zip`, the source archive kept on the owner's Google Drive. It has no earlier git history: the first commit is that import, so nothing before it is recoverable from here.
+> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.11.3 (versionCode 11)**. `master` is the canonical branch; `main` is synchronized with it.
 >
-> - Source version: 0.9.2 (versionCode 3). Kotlin + Jetpack Compose, 55 files.
-> - Deliberately **not** in this repo: the release APK, the signing key `montage-release.jks`, and `keystore.properties`. Rebuilding a signed release needs those from the owner's private backup. The signing certificate SHA-256 is recorded in the README below.
-> - Ignored: `build/`, `.gradle/`, `local.properties`, `*.jks`, `keystore.properties`.
-> - State: the debug and release builds succeed, the APK is signed and `apksigner`-verified, and 34 JVM unit tests pass. The app has **never been run on a physical device or an emulator** - there was none in the build environment. See `TEST-REPORT.md`.
-> - Deferred features and the reason for each are listed in the README below; they are not implemented.
+> - Package: `studio.montage.app`; minSdk 26, targetSdk 34.
+> - The production signing key `montage-release.jks` and `keystore.properties` are intentionally kept outside Git. A signed production build requires the owner's private backup.
+> - CI on `master` runs unit tests and builds the Debug APK. The latest test APK is kept in the private prerelease `ci-debug-latest`, because the GitHub Actions artifact-storage quota is exhausted.
+> - The Debug APK uses package `studio.montage.app.debug`; it is a test build, not the signed production APK.
+> - The app has **not** been tested on a physical device or emulator. See `TEST-REPORT.md`.
+> - Deferred features and their reasons are listed below.
 
 # MONTAGE STUDIO
 
-محرر فيديو شخصى لأندرويد، مكتوب من الصفر بـ Kotlin وJetpack Compose، ومبنى كـ APK موقّع وجاهز للتثبيت.
-Personal Android video editor built from scratch in Kotlin + Jetpack Compose, shipped as a signed APK.
+محرر فيديو شخصى لأندرويد، مبني بـ Kotlin وJetpack Compose.
+Personal Android video editor built with Kotlin + Jetpack Compose.
 
 - الحزمة (package): `studio.montage.app`
-- الإصدار: 0.9.4 (versionCode 5)
+- الإصدار الحالي في Gradle: 0.11.3 (versionCode 11)
 - أقل إصدار مدعوم: Android 8.0 (API 26) — الهدف: API 34
-- الحجم: 8.4 ميجابايت
-- لا يحتاج إنترنت، وكل المعالجة على الجهاز.
+- التحرير والمعاينة والتصدير محليًا؛ ميزة «من نص» تستخدم الإنترنت فقط للخدمات الاختيارية.
 
 ## التثبيت
 
-1. انقل ملف `MontageStudio-0.9.4-release.apk` إلى الموبايل.
-1. انقل ملف `MontageStudio-0.9.0-release.apk` إلى الموبايل.
-2. من الإعدادات اسمح بتثبيت التطبيقات من هذا المصدر (Install unknown apps).
-3. افتح الملف وثبّت.
+1. **نسخة الاختبار:** افتح [أحدث Debug APK](https://github.com/elsayedabosama1-cmyk/montage-studio/releases/tag/ci-debug-latest) ونزّل `montage-studio-debug.apk`. حزمة الاختبار هي `studio.montage.app.debug` ويمكن تثبيتها بجانب نسخة الإنتاج.
+2. **نسخة الإنتاج:** استخدم ملف APK الموقّع من صفحة [Releases](https://github.com/elsayedabosama1-cmyk/montage-studio/releases). لا تستخدم Debug للإنتاج.
+3. من الإعدادات اسمح بتثبيت التطبيقات من هذا المصدر (Install unknown apps).
+4. افتح ملف APK وثبّت.
 
 > ملاحظة مهمة: النسخة دى اتبنت واتوقّعت واتفحصت آلياً، لكن **ما اشتغلتش على موبايل حقيقى** أثناء التطوير (مفيش جهاز ولا محاكى فى بيئة البناء). أول تشغيل عندك هو أول اختبار حقيقى للتشغيل والتصدير.
 
@@ -50,7 +50,7 @@ Personal Android video editor built from scratch in Kotlin + Jetpack Compose, sh
 ### الاستوديو الصوتى
 مسار صوت مستقل، إضافة موسيقى أو مؤثرات، مستوى الصوت، ظهور/اختفاء، بداية المقطع، كتم المسار. الفراغات بتتملى صمت مولّد وقت التصدير.
 
-### الذكاء (على الجهاز، بدون سيرفرات)
+### التحليل الذكي المحلي
 تحليل الصوت: كشف الضربات، تقدير الإيقاع BPM، كشف الصمت، أقوى لحظة (hook)، الجهارة dBFS، والتشويه.
 وعليه: هوك أولاً، قص الصمت (smart cut)، مزامنة القص مع الإيقاع، تأطير تلقائى بالوجوه، ومراجعة جودة بتسع قواعد.
 
@@ -125,12 +125,13 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 ## الخصوصية
 
-لا يوجد إذن إنترنت فى التطبيق. كل المشاريع والتحليل والتصدير بيحصلوا على الجهاز. مفيش أى رفع لأى فيديو أو صوت.
+- ملفات الفيديو والصوت التي تختارها للتحرير والتصدير تتم معالجتها محليًا؛ لا يرفع المحرر ملفات مشاريعك تلقائيًا.
+- إذن الإنترنت مخصص لميزة «من نص» والخدمات الاختيارية للترجمة والصور والأصوات.
+- أصوات Edge المجانية (Shakir/Salma) تستخدم خدمة Microsoft غير رسمية وقد تتوقف، وترسل نص السرد إلى Microsoft.
+- أصوات Azure اختيارية وتتطلب مفتاحًا ومنطقة من المستخدم، ويُرسل إليها نص السرد. صوت الهاتف المحلي لا يحتاج إنترنت.
+- إذا أردت إبقاء النص محليًا، اختر صوت الهاتف بدل Edge أو Azure.
 
-النسخ الاحتياطي متوقف عن قصد (`android:allowBackup="false"` في الـmanifest): التطبيق بيسجّل
-فى بياناته مسارات مشاريعه ومكتبته، ومش مطلوب الفهر ده يطلع فى نسخة احتياطية سحابية أو
-ينتقل لجهاز تانى من غير علمك. لو غيّرت الجهاز، انقل المشاريع من داخل التطبيق (تصدير)
-أو ابدأ من جديد — مفيش مشروع بيضيع من ملفاتك نفسها.
+النسخ الاحتياطي متوقف عن قصد (`android:allowBackup="false"` في الـmanifest): بيانات المشاريع والإعدادات لا تنتقل إلى نسخة احتياطية سحابية أو جهاز آخر دون علمك.
 
 ## الترخيص
 
@@ -140,6 +141,6 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 ## English summary
 
-A personal Android video editor: multi-track timeline, real ExoPlayer preview, colour grading in one GLSL pass, text and captions, audio tracks, on-device beat/silence/hook analysis with smart cut, beat sync and face-based auto framing, fast-edit wizard with 10 templates, brand kit, 10 social export presets, and export through Media3 Transformer (H.264/H.265 + AAC, 720p–4K).
+A personal Android video editor: multi-track timeline, real ExoPlayer preview, colour grading, text/captions, audio tracks, on-device beat/silence/hook analysis, smart cut, beat sync, face-based auto framing, templates, brand kit, and Media3 export (H.264/H.265 + AAC, 720p–4K).
 
-34 JVM unit tests pass. The APK is built and signature-verified, but **nothing has been run on a physical device yet** — there was no device or emulator in the build environment. Deferred items and their reasons are listed above. No FFmpeg, so no GPL/LGPL obligations.
+The script studio now offers free unofficial Microsoft Edge Egyptian voices (Shakir/Salma), optional Azure voices, and on-device phone TTS. Online voices send narration text to Microsoft; editing and export remain local. CI runs unit tests and builds a Debug APK, but the app has **not** been tested on a physical device or emulator. Deferred items and their reasons are listed above. No FFmpeg, so no GPL/LGPL obligations.
