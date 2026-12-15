@@ -74,6 +74,17 @@ class ScriptTest {
         assertEquals(0L, result.project.track(TrackType.AUDIO).first().clips.single().startMs)
     }
 
+    @Test fun optionalMusicAndCaptionsBecomeEditableTracks() {
+        val result = ScriptBuilder.assemble("music", Aspect.R9x16,
+            listOf(SceneAsset("كلمات متزامنة", "file:///still.jpg", null, 0)),
+            "file:///ambient.wav", captionsEnabled = false)
+        val audio = result.project.track(TrackType.AUDIO).first().clips
+        assertEquals(1, audio.size)
+        assertEquals("ambient music", audio.single().name)
+        assertEquals(0.12f, audio.single().volume)
+        assertTrue(result.project.texts.isEmpty())
+    }
+
     @Test fun sceneWithoutAudioUsesReadingSpeedAndNoVoiceClip() {
         val r = ScriptBuilder.assemble("t", Aspect.R16x9, listOf(SceneAsset("كلمة ".repeat(10).trim(), "file:///a.jpg", null, 0)))
         assertEquals(4400L, r.project.main.clips[0].durationMs)
