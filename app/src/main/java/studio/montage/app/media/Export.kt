@@ -152,7 +152,7 @@ object Exporter {
                     .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(c.inMs).setEndPositionMs(c.inMs + srcLen).build()).build()
                 val afx = ArrayList<AudioProcessor>()
                 if (c.speed != 1f) afx += SonicAudioProcessor().apply { setSpeed(c.speed); setPitch(1f) }
-                if (c.volume != 1f) afx += volumeProcessor(c.volume)
+                if (c.volume * p.masterVolume != 1f) afx += volumeProcessor(c.volume * p.masterVolume)
                 val cleanTrack = AudioClean.Settings(p.denoise, p.denoiseStrength, p.karaoke)
                 if (!cleanTrack.isOff) afx += CleanProcessor(cleanTrack)
                 if (c.fadeInMs > 0 || c.fadeOutMs > 0) afx += FadeAudioProcessor(len, c.fadeInMs, c.fadeOutMs)

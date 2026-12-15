@@ -118,13 +118,12 @@ object AudioDecoder {
             val codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(fmt, null, null, 0); codec.start()
             var rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE); var ch = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            val out = ArrayList<Short>(1 shl 20)
+            var out = ShortArray(1 shl 18); var size = 0
             val info = MediaCodec.BufferInfo()
             var inDone = false; var outDone = false
             var acc = 0L; var accN = 0 // downsample by averaging
             var step = maxOf(1, rate / targetRate); var phase = 0
-            val limit = maxSeconds.toLong() * targetRate
-            while (!outDone && out.size < limit) {
+            while (!outDone && size < maxSeconds.toLong() * (rate / step)) {
                 if (!inDone) {
                     val i = codec.dequeueInputBuffer(5000)
                     if (i >= 0) {
@@ -142,7 +141,10 @@ object AudioDecoder {
                     while (k + ch <= total) {
                         var m = 0; for (c in 0 until ch) m += b.get(k + c).toInt()
                         acc += m / ch; accN++; k += ch
-                        if (++phase >= step) { out.add((acc / accN).toShort()); acc = 0; accN = 0; phase = 0 }
+                        if (++phase >= step) {
+                            if (size == out.size) out = out.copyOf(size * 2)
+                            out[size++] = (acc / accN).toShort(); acc = 0; accN = 0; phase = 0
+                        }
                     }
                     codec.releaseOutputBuffer(o, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
@@ -153,7 +155,7 @@ object AudioDecoder {
                 }
             }
             codec.stop(); codec.release()
-            return Pcm(out.toShortArray(), rate / step)
+            return Pcm(out.copyOf(size), rate / step)
         } catch (e: Exception) { return null } finally { ex.release() }
     }
 }

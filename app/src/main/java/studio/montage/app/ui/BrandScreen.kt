@@ -52,6 +52,10 @@ fun BrandScreen(vm: EditorViewModel, onBack: () -> Unit) {
             Text(Lang.t("الهوية البصرية", "Brand kit"), style = MaterialTheme.typography.titleMedium, color = Accent,
                 modifier = Modifier.padding(start = 8.dp))
         }
+        SectionTitle(Lang.t("هوية أنهي صفحة؟", "Which page?"), Lang.t("كل صفحة ليها لوجو ومقدمة وخاتمة", "Each page has its own logo, intro and outro"))
+        Column {
+            studio.montage.app.data.BrandStore.PAGES.forEachIndexed { i, name -> Chip(name, vm.brandPage == i) { vm.switchBrand(i) } }
+        }
         SectionTitle(Lang.t("الشعار والعلامة المائية", "Logo and watermark"))
         BtnRow(Lang.t("اختيار الشعار", "Pick logo") to { logoPicker.launch(arrayOf("image/*")) })
         Text(b.logoUri?.substringAfterLast('/') ?: Lang.t("لا يوجد شعار", "No logo yet"),

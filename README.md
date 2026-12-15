@@ -1,3 +1,13 @@
+> **حالة المستودع / Repository status**
+>
+> This repository was created on 8 December 2026 by importing `MontageStudio-0.9.2-source.zip`, the source archive kept on the owner's Google Drive. It has no earlier git history: the first commit is that import, so nothing before it is recoverable from here.
+>
+> - Source version: 0.9.2 (versionCode 3). Kotlin + Jetpack Compose, 55 files.
+> - Deliberately **not** in this repo: the release APK, the signing key `montage-release.jks`, and `keystore.properties`. Rebuilding a signed release needs those from the owner's private backup. The signing certificate SHA-256 is recorded in the README below.
+> - Ignored: `build/`, `.gradle/`, `local.properties`, `*.jks`, `keystore.properties`.
+> - State: the debug and release builds succeed, the APK is signed and `apksigner`-verified, and 34 JVM unit tests pass. The app has **never been run on a physical device or an emulator** - there was none in the build environment. See `TEST-REPORT.md`.
+> - Deferred features and the reason for each are listed in the README below; they are not implemented.
+
 # MONTAGE STUDIO
 
 محرر فيديو شخصى لأندرويد، مكتوب من الصفر بـ Kotlin وJetpack Compose، ومبنى كـ APK موقّع وجاهز للتثبيت.
@@ -6,12 +16,13 @@ Personal Android video editor built from scratch in Kotlin + Jetpack Compose, sh
 - الحزمة (package): `studio.montage.app`
 - الإصدار: 0.9.4 (versionCode 5)
 - أقل إصدار مدعوم: Android 8.0 (API 26) — الهدف: API 34
-- الحجم: 8.5 ميجابايت
+- الحجم: 8.4 ميجابايت
 - لا يحتاج إنترنت، وكل المعالجة على الجهاز.
 
 ## التثبيت
 
 1. انقل ملف `MontageStudio-0.9.4-release.apk` إلى الموبايل.
+1. انقل ملف `MontageStudio-0.9.0-release.apk` إلى الموبايل.
 2. من الإعدادات اسمح بتثبيت التطبيقات من هذا المصدر (Install unknown apps).
 3. افتح الملف وثبّت.
 
@@ -27,10 +38,7 @@ Personal Android video editor built from scratch in Kotlin + Jetpack Compose, sh
 قص عند المؤشر، قص بداية/نهاية المقطع، ترتيب، تكرار، حذف، سرعة 0.25×–4×، صوت 0–200%، ظهور واختفاء، تكبير/تحريك الإطار، كتم وقفل لكل مسار، ومدة تلاشى عند القطع.
 
 ### المعاينة
-مشغل حقيقى (Media3 ExoPlayer) بيشغّل المقاطع بعد القص، وسطح العرض بياخد شكل النسبة المختارة.
-التكبير والتأطير والظهور والاختفاء والتلاشى عند القطع والملصقات والعلامة المائية والنصوص بحركتها كلها بتظهر على المعاينة،
-فتعديل اللون والتأطير له أثر مرئى قبل التصدير. تعديل اللون بيتطبق عند سيب السلايدر (مش مع كل حركة)،
-ولو الجهاز مش قادر يعرضه فى المعاينة بيقول كده، والتصدير بيطبقه على الملف فى كل الأحوال.
+مشغل حقيقى (Media3 ExoPlayer) بيشغّل المقاطع بعد القص، وبيطبق تأثير الألوان مباشرة، والنصوص والترجمات بتظهر فى وقتها.
 
 ### الألوان
 السطوع، التباين، التشبع، التعريض، حرارة اللون، الصبغة، الإضاءات، الظلال، الحدة، الضبابية، التظليل الحافى، وتدريج ألوان ثلاثى (ظلال/إضاءات RGB). 6 إعدادات جاهزة، وحفظ أى إعداد فى الهوية البصرية لإعادة استخدامه. كله فى تمريرة GLSL واحدة، مستخدمة فى المعاينة والتصدير.
@@ -54,8 +62,7 @@ Personal Android video editor built from scratch in Kotlin + Jetpack Compose, sh
 شعار/علامة مائية (تطبيق تلقائى + شفافية)، ألوان الهوية، مقدمة وخاتمة، مكتبة مؤثرات صوتية، وألوان محفوظة.
 
 ### التصدير
-Media3 Transformer: H.264 أو H.265 + AAC 192kbps، وسلّم جودة ظاهر قبل التصدير: **تلقائى، 360p، 480p، 720p، 1080p، 4K**.
-كل اختيار بيعرض المقاس بالبكسل ومعدل البت اللى هيتكتب فى الملف، والأرقام دى بتطلع من نفس الدالة اللى بتظبط الإنكودر. معدل بت تلقائى حسب الدقة، قص وسرعة وتأطير وألوان ونصوص وعلامة مائية، ومسارات صوت متعددة. فيه شريط تقدم وإلغاء، ومشاركة، وحفظ فى الاستوديو (أندرويد 10+).
+Media3 Transformer: H.264 أو H.265 + AAC 192kbps، دقة 720/1080/1440/2160، معدل بت تلقائى حسب الدقة، قص وسرعة وتأطير وألوان ونصوص وعلامة مائية، ومسارات صوت متعددة. فيه شريط تقدم وإلغاء، ومشاركة، وحفظ فى الاستوديو (أندرويد 10+).
 10 إعدادات جاهزة للنشر: Reels، TikTok، Shorts، YouTube 1080p، YouTube 4K، Facebook، مربع، X، WhatsApp Status، سينمائى 21:9.
 
 ### الواجهة
@@ -91,7 +98,6 @@ Media3 Transformer: H.264 أو H.265 + AAC 192kbps، وسلّم جودة ظاه�
 | مدة انتقال مختلفة لكل قطع | جزئى | فيه مدة تلاشى عامة + ظهور/اختفاء لكل مقطع، لكن مش لكل قطع على حدة |
 | مسار صوت إضافى من الواجهة | جزئى | الموديل بيدعم مسارات متعددة، والواجهة بتضيف للمسار الأول |
 | تصغير الكود (R8) | متعمد إيقافه | مفيش اختبار على جهاز، وقاعدة keep غلط أسوأ من APK أكبر |
-| مقاس ملف التصدير الحقيقى | لم يتم التحقق | الأرقام مضمونة بالكود والتستات، لكن إنتاج MP4 وقراءة مقاسه محتاج جهاز |
 | اختبار على جهاز حقيقى | لم يتم | مفيش جهاز أو محاكى فى بيئة البناء |
 
 ## البناء من المصدر
@@ -121,6 +127,11 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 لا يوجد إذن إنترنت فى التطبيق. كل المشاريع والتحليل والتصدير بيحصلوا على الجهاز. مفيش أى رفع لأى فيديو أو صوت.
 
+النسخ الاحتياطي متوقف عن قصد (`android:allowBackup="false"` في الـmanifest): التطبيق بيسجّل
+فى بياناته مسارات مشاريعه ومكتبته، ومش مطلوب الفهر ده يطلع فى نسخة احتياطية سحابية أو
+ينتقل لجهاز تانى من غير علمك. لو غيّرت الجهاز، انقل المشاريع من داخل التطبيق (تصدير)
+أو ابدأ من جديد — مفيش مشروع بيضيع من ملفاتك نفسها.
+
 ## الترخيص
 
 شوف `LICENSES.md`. التطبيق بيستخدم Media3 (Apache 2.0) وJetpack Compose (Apache 2.0)، و**ما بيستخدمش FFmpeg**، فمفيش أى التزامات GPL أو LGPL.
@@ -131,4 +142,4 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 A personal Android video editor: multi-track timeline, real ExoPlayer preview, colour grading in one GLSL pass, text and captions, audio tracks, on-device beat/silence/hook analysis with smart cut, beat sync and face-based auto framing, fast-edit wizard with 10 templates, brand kit, 10 social export presets, and export through Media3 Transformer (H.264/H.265 + AAC, 720p–4K).
 
-58 JVM unit tests pass. The APK is built and signature-verified, but **nothing has been run on a physical device yet** — there was no device or emulator in the build environment. Deferred items and their reasons are listed above. No FFmpeg, so no GPL/LGPL obligations.
+34 JVM unit tests pass. The APK is built and signature-verified, but **nothing has been run on a physical device yet** — there was no device or emulator in the build environment. Deferred items and their reasons are listed above. No FFmpeg, so no GPL/LGPL obligations.

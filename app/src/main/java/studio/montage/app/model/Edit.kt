@@ -148,7 +148,18 @@ object Edit {
         val starts = q.mainStarts()
         val remove = q.main.clips.indices.filter { starts[it] >= fromMs && starts[it] + q.main.clips[it].durationMs <= toMs + 1 }.map { q.main.clips[it].id }
         for (id in remove) { q = deleteClip(q, id); guard++ }
-        return q
+        return shiftAfterCut(q, fromMs, p.mainDurationMs - q.mainDurationMs)
+    }
+
+    /** Keeps everything that is not on the main track in step after [len] ms were removed at [fromMs]. */
+    private fun shiftAfterCut(p: Project, fromMs: Long, len: Long): Project {
+        if (len <= 0) return p
+        fun at(t: Long) = if (t <= fromMs) t else maxOf(fromMs, t - len)
+        return p.copy(
+            texts = p.texts.map { it.copy(startMs = at(it.startMs), endMs = at(it.endMs)) }.filter { it.endMs - it.startMs >= 100 },
+            stickers = p.stickers.map { it.copy(startMs = at(it.startMs), endMs = at(it.endMs)) }.filter { it.endMs - it.startMs >= 100 },
+            tracks = p.tracks.map { t -> if (t.type == TrackType.VIDEO || t.locked) t else t.copy(clips = t.clips.map { it.copy(startMs = at(it.startMs)) }) }
+        )
     }
 }
 

@@ -24,6 +24,7 @@ sealed interface Route {
     data object Home : Route
     data object Editor : Route
     data object FastEdit : Route
+    data object Script : Route
     data object Brand : Route
     data object Export : Route
     data object Settings : Route
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                             Route.Home -> HomeScreen(vm,
                                 onOpenEditor = { route = Route.Editor },
                                 onFastEdit = { route = Route.FastEdit },
+                                onScript = { route = Route.Script },
                                 onBrand = { route = Route.Brand },
                                 onSettings = { route = Route.Settings },
                                 onDiagnostics = { route = Route.Diagnostics })
@@ -74,6 +76,9 @@ class MainActivity : ComponentActivity() {
                                 onBack = { vm.saveNow(); vm.refreshProjects(); route = Route.Home },
                                 onExport = { route = Route.Export })
                             Route.FastEdit -> FastEditScreen(vm,
+                                onBack = { route = Route.Home },
+                                onDone = { route = Route.Editor })
+                            Route.Script -> ScriptScreen(vm,
                                 onBack = { route = Route.Home },
                                 onDone = { route = Route.Editor })
                             Route.Brand -> BrandScreen(vm, onBack = { route = Route.Home })

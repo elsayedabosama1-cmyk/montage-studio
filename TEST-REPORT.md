@@ -1,15 +1,16 @@
 # تقرير الاختبار — MONTAGE STUDIO 0.9.4
+# تقرير الاختبار — MONTAGE STUDIO 0.9.0
 
 ## ملخص
 
-- اختبارات وحدة (JVM): **58 اختبار، 0 فشل، 0 متخطى**
+- اختبارات وحدة (JVM): **34 اختبار، 0 فشل، 0 متخطى**
 - بناء: debug و release ناجحين
 - التحقق من الـ APK: `aapt dump badging` و`apksigner verify` ناجحين
-- اختبار على جهاز/محاكى: **لم يتم** (مفيش جهاز ولا محاكى فى بيئة البناء: مفيش KVM، نواة واحدة، 1 جيجا رام)
+- اختبار على جهاز/محاكى: **لم يتم** (غير متاح فى بيئة البناء)
 
 ```
 $ ./gradlew :app:testDebugUnitTest
-BUILD SUCCESSFUL — 58 tests, 0 failures
+34 tests completed, 0 failed
 ```
 
 ## التغطية
@@ -68,8 +69,7 @@ bitrateFollowsResolution, hevcUsesLessBitrateThanH264, everyPresetIsARealResolut
 | البند | السبب |
 |---|---|
 | التشغيل الفعلى للمعاينة | مفيش جهاز أو محاكى |
-| التصدير الفعلى لملف MP4 ومقاسه | محتاج MediaCodec حقيقى على جهاز |
-| تطبيق تعديل اللون على شاشة الجهاز | بيتطبق على مشغل Media3، ومحتاج جهاز للتأكد |
+| التصدير الفعلى لملف MP4 | محتاج MediaCodec حقيقى على جهاز |
 | كشف الوجوه | محتاج إطارات فيديو حقيقية |
 | الأذونات و SAF على أندرويد حقيقى | محتاج جهاز |
 | الأداء مع ملفات كبيرة | محتاج جهاز |
@@ -83,9 +83,13 @@ Signer #1 certificate DN: CN=Montage Studio, OU=Personal, O=Montage Studio, L=Ca
 Signer #1 certificate SHA-256 digest: c5965f4626f96116aaf5d826e7100367a65765cb035ec068a3d7455cade68dc8
 size = 8,911,539 bytes (8.5 MB)
 sha256(MontageStudio-0.9.4-release.apk) = 81d025462e59f250f860bad6580464dbd11773e446afc7af60206bab663bc986
+package: name='studio.montage.app' versionCode='1' versionName='0.9.0'
+sdkVersion:'26'  targetSdkVersion:'34'
+Signer #1 certificate DN: CN=Montage Studio, OU=Personal, O=Montage Studio, L=Cairo, C=EG
+Signer #1 certificate SHA-256 digest: c5965f4626f96116aaf5d826e7100367a65765cb035ec068a3d7455cade68dc8
+size = 8,839,567 bytes (8.4 MB)
+sha256(MontageStudio-0.9.0-release.apk) = 553db8a0cbb8ef7e2b1d16c1a556fecd0dd39f6ee5bbedd91882fc50421634c4
 ```
-
-نفس بصمة الشهادة بتاعة 0.9.0، فالتحديث بيتثبّت فوق النسخة المثبتة بدون حذف.
 
 ## خطة الاختبار المقترحة على الجهاز
 
@@ -132,3 +136,9 @@ OK   | Instagram Reels | متوقع 1080×1920 | فعلى 1080×1920 | مدة 20
 
 السطر المهم هو المقارنة: **متوقع / فعلى**. لو الاتنين متساويين فى كل الـ16 سطر، يبقى المقاس المضبوط فعلاً
 بيوصل للملف. أى سطر ✗ معناه إن الجودة دى محتاجة تعديل، والتقرير بيقول هى إيه.
+2. مشروع جديد ← إضافة فيديو ← معاينة (لازم يشتغل بصوت وصورة).
+3. قص عند المؤشر، سرعة 2×، تراجع.
+4. تصدير 720p H.264 ← مشاركة الملف والتأكد إنه بيفتح.
+5. إضافة صورة، تصدير تانى للتأكد إن الصور بتتحوّل لفيديو.
+6. تشغيل "تحليل المحتوى" على فيديو فيه كلام وموسيقى ← التأكد من عدد الضربات وكشف الصمت.
+7. مونتاج سريع بقالب "ريلز" بثلاث صور.

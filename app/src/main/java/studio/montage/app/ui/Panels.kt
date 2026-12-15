@@ -144,6 +144,7 @@ fun TextPanel(vm: EditorViewModel) {
     var draft by remember { mutableStateOf("") }
     val sel = p.texts.firstOrNull { it.id == vm.selectedTextId }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
+        NewsTools(vm)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = draft, onValueChange = { draft = it },
                 label = { Text(Lang.t("نص جديد", "New text"), style = MaterialTheme.typography.labelSmall) },

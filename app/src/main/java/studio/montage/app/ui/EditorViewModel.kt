@@ -76,7 +76,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         refreshPreview(); refreshProjects()
     }
 
-    fun newProject(name: String, aspect: Aspect = Aspect.R9x16) = load(Project(name = name.ifBlank { "Untitled" }, aspect = aspect))
+    fun newProject(name: String, aspect: Aspect = Aspect.R9x16) = load(withAutoWatermark(Project(name = name.ifBlank { "Untitled" }, aspect = aspect)))
 
     fun saveNow() { store.save(project); refreshProjects() }
 
@@ -92,6 +92,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- editing ----------
     fun commit(next: Project) {
         if (next == project) return
+        if (next.main.clips != project.main.clips) analysis = null   // times in an old analysis are no longer valid
         hist.commit(next); project = hist.current; syncFlags(); afterChange()
     }
 
@@ -109,8 +110,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         project = next
         // Volume is safe to change while playing. Colour is not: re-configuring the video pipeline on
         // every drag frame is what made the colour sliders look dead, so it is applied once on release.
-        val v = next.masterVolume.coerceIn(0f, 2f)
-        if (player.volume != v) player.volume = v
+        applyPlayback()
     }
     /** Ends a live edit and records one undo step. */
     fun commitLive() {
@@ -225,33 +225,50 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             player.setMediaItems(items); player.prepare()
         }
         applyColourToPlayer(force = true)
+        applyPlayback()
     }
 
     fun seek(ms: Long) {
         playheadMs = ms.coerceIn(0, maxOf(0, project.durationMs))
         val starts = project.mainStarts()
         val i = starts.indexOfLast { it <= playheadMs }
-        if (i in starts.indices) try { player.seekTo(i, playheadMs - starts[i]) } catch (_: Exception) {}
+        if (i in starts.indices) try {
+            val c = project.main.clips[i]
+            val rate = if (c.kind == MediaKind.VIDEO) c.speed else 1f
+            player.seekTo(i, ((playheadMs - starts[i]) * rate).toLong())
+        } catch (_: Exception) {}
+        applyPlayback(); syncAudioPlayer()
     }
     fun togglePlay() {
         if (player.isPlaying) { player.pause(); audioPlayer.pause() } else {
             if (player.playbackState == Player.STATE_ENDED || player.currentMediaItemIndex >= project.main.clips.size) seek(0)
             player.play()
         }
-        isPlaying = player.isPlaying
+        isPlaying = player.playWhenReady
+        applyPlayback(); syncAudioPlayer()
     }
     fun syncPlayheadFromPlayer() {
+        applyPlayback()
         if (isPlaying != player.isPlaying) isPlaying = player.isPlaying
-        val idxNow = project.main.clips.getOrNull(player.currentMediaItemIndex)
-        if (idxNow != null && kotlin.math.abs(player.playbackParameters.speed - idxNow.speed) > 0.001f) {
-            try { player.playbackParameters = androidx.media3.common.PlaybackParameters(idxNow.speed) } catch (_: Exception) {}
-        }
         if (player.isPlaying) {
             val i = player.currentMediaItemIndex
             val starts = project.mainStarts()
-            if (i in starts.indices) playheadMs = starts[i] + player.currentPosition
+            if (i in starts.indices) {
+                val c = project.main.clips[i]
+                val rate = if (c.kind == MediaKind.VIDEO) c.speed else 1f
+                playheadMs = starts[i] + (player.currentPosition / rate).toLong()
+            }
         }
         syncAudioPlayer()
+    }
+
+    /** Speed and volume of the clip being previewed, so the preview sounds and moves like the export. */
+    private fun applyPlayback() {
+        val c = project.main.clips.getOrNull(player.currentMediaItemIndex) ?: return
+        val rate = if (c.kind == MediaKind.VIDEO) c.speed else 1f
+        if (player.playbackParameters.speed != rate) player.setPlaybackSpeed(rate)
+        val v = if (c.muted || project.main.muted) 0f else (c.volume * project.masterVolume).coerceIn(0f, 1f)
+        if (player.volume != v) player.volume = v
     }
 
     /** Rebuilds the audio playlist when the audio track changes. */
@@ -313,27 +330,21 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val hop = 20
         val totalMs = p.mainDurationMs
         if (totalMs <= 0) return null
-        val env = FloatArray((totalMs / hop).toInt().coerceAtLeast(1))
-        val starts = p.mainStarts()
-        var any = false
         val louds = ArrayList<Float>()
         var clipRatio = 0f
-        for ((i, c) in p.main.clips.withIndex()) {
-            if (c.kind != MediaKind.VIDEO) continue
-            val pcm = try { AudioDecoder.decode(ctx, Uri.parse(c.uri), maxSeconds = 300) } catch (e: Exception) { null } ?: continue
-            if (pcm.samples.isEmpty()) continue
-            any = true
+        val sources = p.main.clips.map { c ->
+            if (c.kind != MediaKind.VIDEO || c.muted) return@map null
+            val seconds = (c.outMs / 1000 + 1).coerceAtMost(1800).toInt()
+            val pcm = try { AudioDecoder.decode(ctx, Uri.parse(c.uri), maxSeconds = seconds) } catch (e: Exception) { null } ?: return@map null
+            if (pcm.samples.isEmpty()) return@map null
             louds += Dsp.loudnessDb(pcm.samples); clipRatio = maxOf(clipRatio, Dsp.clippingRatio(pcm.samples))
-            val e = Dsp.envelope(pcm.samples, pcm.sampleRate, hop)
-            val off = (starts[i] / hop).toInt()
-            for (k in e.indices) {
-                val t = off + (k / c.speed).toInt()
-                if (t in env.indices) env[t] = maxOf(env[t], e[k])
-            }
+            Dsp.envelope(pcm.samples, pcm.sampleRate, hop)
         }
-        if (!any) return null
+        val audio = TimelineAudio.build(p.main.clips, sources, hop)
+        if (!audio.hasAudio) return null
+        val env = audio.env
         val beats = Dsp.beats(env, hop)
-        val sil = Dsp.silences(env, hop)
+        val sil = Dsp.silences(audio.forSilence(), hop)
         val hook = Dsp.hook(env, hop)
         return Analysis(beats, Dsp.bpm(beats), sil, hook, if (louds.isEmpty()) null else louds.average().toFloat(), clipRatio, sil.sumOf { it.lengthMs })
     }
@@ -457,6 +468,44 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- brand ----------
     fun updateBrand(b: BrandKit) { brand = b; brandStore.save(b) }
+    var brandPage by mutableStateOf(brandStore.index); private set
+    fun switchBrand(i: Int) { brandStore.index = i; brandPage = brandStore.index; brand = brandStore.load() }
+
+    private fun withAutoWatermark(p: Project): Project =
+        if (brand.autoWatermark && brand.logoUri != null) p.copy(watermarkUri = brand.logoUri, watermarkOpacity = brand.watermarkOpacity) else p
+
+    private fun brandClip(uri: String?, name: String): Clip? {
+        if (uri == null) return null
+        val info = try { Probe.info(getApplication<Application>(), Uri.parse(uri)) } catch (e: Exception) { null } ?: return null
+        return Clip(uri = uri, kind = info.kind, name = name, sourceDurationMs = info.durationMs, outMs = info.durationMs)
+    }
+
+    /** Builds a news video on the open project: headline, optional speaker, brand watermark, intro and outro. */
+    fun makeNews(headline: String, speaker: String, role: String) {
+        if (project.main.clips.isEmpty()) { message = Lang.t("أضف الفيديو الأول", "Add the video first"); return }
+        if (headline.isBlank()) { message = Lang.t("اكتب عنوان الخبر", "Type the headline"); return }
+        viewModelScope.launch {
+            busy = Lang.t("بجهز الخبر…", "Preparing the story…")
+            val kit = brand
+            val (intro, outro) = withContext(Dispatchers.IO) { brandClip(kit.introUri, NewsKit.INTRO) to brandClip(kit.outroUri, NewsKit.OUTRO) }
+            var p = NewsKit.headline(project, headline)
+            if (speaker.isNotBlank()) p = NewsKit.speaker(p, speaker, role, 1000)
+            p = NewsKit.introOutro(p, intro, outro)
+            if (kit.logoUri != null) p = p.copy(watermarkUri = kit.logoUri, watermarkOpacity = kit.watermarkOpacity)
+            busy = null
+            commit(p)
+            val missing = listOfNotNull(
+                if (kit.logoUri == null) "اللوجو" else null, if (intro == null) "المقدمة" else null, if (outro == null) "الخاتمة" else null)
+            message = if (missing.isEmpty()) Lang.t("الخبر جاهز", "Story ready")
+                else Lang.t("الخبر جاهز. ناقص في الهوية: ${missing.joinToString("، ")}", "Story ready. Missing in the brand kit: ${missing.size} item(s)")
+        }
+    }
+
+    fun addSpeaker(name: String, role: String) {
+        if (name.isBlank()) { message = Lang.t("اكتب اسم المتحدث", "Type the speaker name"); return }
+        commit(NewsKit.speaker(project, name, role, playheadMs))
+        message = Lang.t("اتضاف شريط المتحدث", "Speaker strip added")
+    }
 
     // ---------- export ----------
     fun startExport(opt: ExportOptions, fileName: String) {
@@ -533,7 +582,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             busy = null
             if (clips.isEmpty()) { message = Lang.t("تعذر قراءة الملفات المختارة", "Could not read the selected files"); return@launch }
             val proj = FastEdit.assemble(clips, tpl, targetMs, beats, title, hook)
-            load(proj.copy(name = title.ifBlank { Lang.t(tpl.nameAr, tpl.nameEn) }))
+            load(withAutoWatermark(proj).copy(name = title.ifBlank { Lang.t(tpl.nameAr, tpl.nameEn) }))
             message = Lang.t("المونتاج الأولى جاهز: ${proj.main.clips.size} مقطع", "First cut ready: ${proj.main.clips.size} clips")
             onDone()
         }

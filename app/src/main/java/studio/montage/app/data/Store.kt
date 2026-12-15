@@ -51,10 +51,17 @@ data class BrandKit(
     }
 }
 
+/** One brand kit per page. Index 0 keeps the old file name so an existing kit is not lost. */
 class BrandStore(ctx: Context) {
-    private val f = File(ctx.filesDir, "brand.json")
+    private val dir = ctx.filesDir
+    private val sp = ctx.getSharedPreferences("brand", Context.MODE_PRIVATE)
+    var index: Int
+        get() = sp.getInt("page", 0).coerceIn(0, PAGES.lastIndex)
+        set(v) { sp.edit().putInt("page", v).apply() }
+    private val f get() = File(dir, if (index == 0) "brand.json" else "brand_$index.json")
     fun load(): BrandKit = try { BrandKit.fromJson(JSONObject(f.readText())) } catch (e: Exception) { BrandKit() }
     fun save(b: BrandKit) { f.writeText(b.toJson().toString()) }
+    companion object { val PAGES = listOf("بتوقيت المحلة", "By the Way", "مرصد الاقتصادية") }
 }
 
 data class Settings(val language: String = "ar", val theme: String = "system", val shortSide: Int = 1080, val codec: String = "H264")
