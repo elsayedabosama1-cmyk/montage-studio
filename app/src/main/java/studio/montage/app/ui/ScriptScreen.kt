@@ -315,7 +315,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 Text(Lang.t("عند الإيقاف تُستخدم صور بديلة يمكنك استبدالها من المحرر.", "When off, placeholders are used and can be replaced in the editor."),
                     style = MaterialTheme.typography.labelSmall, color = Muted)
             }
-            Switch(checked = aiImages, onCheckedChange = { if (!busy) aiImages = it })
+            Switch(checked = aiImages, onCheckedChange = { if (!busy && (!aiVideo || it)) aiImages = it })
         }
         if (aiImages) {
             OutlinedTextField(value = cloudflareAccount, onValueChange = { cloudflareAccount = it; Secrets.put(ctx, "cf_account", it) }, singleLine = true,
