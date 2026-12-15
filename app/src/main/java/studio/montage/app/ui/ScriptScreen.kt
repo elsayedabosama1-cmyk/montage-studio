@@ -36,6 +36,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import studio.montage.app.data.ProjectStore
 import studio.montage.app.model.Aspect
 import studio.montage.app.script.*
 import java.io.File
@@ -70,6 +80,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var confirmProduction by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var activeWorkId by remember { mutableStateOf<UUID?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -97,27 +108,64 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
 
     fun startProduction() {
         confirmProduction = false
+        val requestDir = File(ctx.filesDir, "production").apply { mkdirs() }
+        val requestFile = File(requestDir, "request_\${UUID.randomUUID()}.json")
+        val sceneJson = JSONArray()
+        reviewScenes.forEach { scene ->
+            sceneJson.put(JSONObject()
+                .put("narration", scene.narration)
+                .put("prompt", scene.prompt)
+                .put("promptIsAuto", scene.promptIsAuto)
+                .put("needsReview", scene.needsReview))
+        }
+        val request = JSONObject()
+            .put("name", name)
+            .put("aspect", aspect.name)
+            .put("aiImages", aiImages)
+            .put("aiVideo", aiVideo)
+            .put("autoMusic", autoMusic)
+            .put("captionsEnabled", captionsEnabled)
+            .put("voice", voice.name)
+            .put("scenes", sceneJson)
+        try {
+            requestFile.writeText(request.toString())
+        } catch (e: Exception) {
+            status = Lang.t("تعذّر حفظ طلب الإنتاج: ", "Could not save production request: ") + (e.message ?: "error")
+            return
+        }
+
+        val work = OneTimeWorkRequestBuilder<ScriptProductionWorker>()
+            .setInputData(workDataOf("requestPath" to requestFile.absolutePath))
+            .build()
+        activeWorkId = work.id
+        WorkManager.getInstance(ctx).enqueueUniqueWork("montage-production-\${work.id}", ExistingWorkPolicy.KEEP, work)
         busy = true
-        status = Lang.t("بدء تجهيز الإنتاج...", "Preparing production...")
+        status = Lang.t("بدأ الإنتاج في الخلفية. يمكنك متابعة استخدام الهاتف.", "Production started in the background. You can keep using your phone.")
         job = scope.launch {
-            val narrator = Narrator(ctx)
-            try {
-                val res = generate(
-                    ctx, narrator, reviewScenes, aspect, aiImages, aiVideo, autoMusic, captionsEnabled, name, voice,
-                    replicateToken, replicateModel, replicateVersion, cloudflareAccount, cloudflareToken
-                ) { status = it }
-                vm.load(res.project)
-                vm.saveNow()
-                status = res.note
-                busy = false
-                onDone()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                status = Lang.t("فشل: ", "Failed: ") + (e.message ?: e.javaClass.simpleName)
-                busy = false
-            } finally {
-                narrator.shutdown()
+            val info = WorkManager.getInstance(ctx).getWorkInfoByIdFlow(work.id)
+                .onEach { current ->
+                    current?.progress?.getString("status")?.let { status = it }
+                }
+                .first { it?.state?.isFinished == true } ?: return@launch
+            busy = false
+            activeWorkId = null
+            when (info.state) {
+                androidx.work.WorkInfo.State.SUCCEEDED -> {
+                    val projectId = info.outputData.getString("projectId")
+                    val project = projectId?.let { ProjectStore(ctx).load(it) }
+                    if (project != null) {
+                        vm.load(project)
+                        vm.saveNow()
+                        status = Lang.t("اكتمل الإنتاج وتم فتح المشروع في المحرر.", "Production completed and the project is open in the editor.")
+                        onDone()
+                    } else {
+                        status = Lang.t("اكتمل الإنتاج لكن تعذّر تحميل المشروع المحفوظ.", "Production completed but the saved project could not be loaded.")
+                    }
+                }
+                androidx.work.WorkInfo.State.FAILED -> status = info.outputData.getString("error")
+                    ?: Lang.t("فشل الإنتاج. يمكنك المحاولة مرة أخرى.", "Production failed. You can try again.")
+                androidx.work.WorkInfo.State.CANCELLED -> status = Lang.t("تم إلغاء الإنتاج.", "Production was cancelled.")
+                else -> status = Lang.t("انتهت مهمة الإنتاج بحالة غير متوقعة.", "Production ended unexpectedly.")
             }
         }
     }
@@ -302,6 +350,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
 
         if (busy) {
             Btn(Lang.t("إلغاء الإنتاج", "Cancel production"), Modifier.fillMaxWidth()) {
+                activeWorkId?.let { WorkManager.getInstance(ctx).cancelWorkById(it) }
                 job?.cancel()
                 busy = false
                 status = Lang.t("تم طلب الإلغاء. أي طلب مدفوع بدأ بالفعل قد يظل محسوبًا.", "Cancellation requested. A paid request already submitted may still be charged.")
@@ -330,106 +379,3 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     }
 }
 
-private data class Generated(val project: studio.montage.app.model.Project, val note: String)
-
-private suspend fun generate(
-    ctx: android.content.Context,
-    narrator: Narrator,
-    scenes: List<ParsedScene>,
-    aspect: Aspect,
-    aiImages: Boolean,
-    aiVideo: Boolean,
-    autoMusic: Boolean,
-    captionsEnabled: Boolean,
-    name: String,
-    voice: VoiceChoice,
-    replicateToken: String,
-    replicateModel: String,
-    replicateVersion: String,
-    cloudflareAccount: String,
-    cloudflareToken: String,
-    progress: (String) -> Unit
-): Generated {
-    if (aiVideo && (replicateToken.isBlank() || replicateModel.isBlank())) error("Replicate settings are incomplete")
-    val dir = File(ctx.filesDir, "script/" + System.currentTimeMillis()).apply { mkdirs() }
-    val (w, h) = imageSize(aspect.w, aspect.h)
-    val phoneOk = narrator.available()
-    val online = voice.provider(ctx)
-    val videoProvider = if (aiVideo) ReplicateVideoProvider(ctx) else null
-    var fellBack = 0
-    var silent = 0
-    var imagesFailed = 0
-    var videosFailed = 0
-    var videosMade = 0
-    val assets = ArrayList<SceneAsset>()
-    val usable = scenes.filter { it.narration.isNotBlank() }
-    for ((i, s) in usable.withIndex()) {
-        progress(Lang.t("مشهد ${i + 1} من ${usable.size}: الصوت", "Scene ${i + 1} of ${usable.size}: voice"))
-        val narration = ScriptParser.stripEmoji(s.narration)
-        var audioUri: String? = null
-        var audioMs = 0L
-        if (online != null) {
-            val f = File(dir, "v$i.mp3")
-            var ok = false
-            var tries = 0
-            while (!ok && tries < 3) {
-                ok = online.synthesize(narration, 1f, f)
-                if (!ok) kotlinx.coroutines.delay(1500L * ++tries)
-            }
-            if (ok) {
-                audioMs = Narrator.durationMs(f)
-                if (audioMs > 0) audioUri = android.net.Uri.fromFile(f).toString()
-            }
-            if (audioUri == null) fellBack++
-        }
-        if (audioUri == null && phoneOk) {
-            val f = File(dir, "v$i.wav")
-            if (withContext(Dispatchers.IO) { narrator.speak(narration, f) }) {
-                audioMs = Narrator.durationMs(f)
-                if (audioMs > 0) audioUri = android.net.Uri.fromFile(f).toString()
-            }
-        }
-        if (audioUri == null) silent++
-
-        progress(Lang.t("مشهد ${i + 1} من ${usable.size}: الصورة", "Scene ${i + 1} of ${usable.size}: picture"))
-        val img = File(dir, "i$i.jpg")
-        var imageOk = false
-        if (aiImages) imageOk = SceneImages.generate(s.prompt.ifBlank { narration }, w, h, i + 1, img, cloudflareAccount, cloudflareToken)
-        if (!imageOk) {
-            if (aiImages) imagesFailed++
-            withContext(Dispatchers.IO) { SceneImages.placeholder(w, h, i, img) }
-        }
-
-        var videoUri: String? = null
-        var videoMs = 0L
-        if (videoProvider != null) {
-            progress(Lang.t("مشهد ${i + 1} من ${usable.size}: فيديو AI (قد يستهلك رصيدًا)", "Scene ${i + 1} of ${usable.size}: AI video (may use credits)"))
-            val video = File(dir, "scene_$i.mp4")
-            val ok = videoProvider.generate(img, s.prompt.ifBlank { narration }, aspect.ratio < 1f, video)
-            if (ok) {
-                videoMs = Narrator.durationMs(video)
-                if (videoMs > 0) {
-                    videoUri = android.net.Uri.fromFile(video).toString()
-                    videosMade++
-                } else videosFailed++
-            } else videosFailed++
-        }
-        assets += SceneAsset(narration, android.net.Uri.fromFile(img).toString(), audioUri, audioMs, videoUri, videoMs)
-    }
-
-    val musicUri = if (autoMusic && assets.isNotEmpty()) {
-        val musicFile = File(dir, "ambient.wav")
-        val musicDuration = assets.sumOf { ScriptBuilder.sceneMs(it) }
-        withContext(Dispatchers.IO) { AmbientMusic.write(musicFile, musicDuration) }
-        android.net.Uri.fromFile(musicFile).toString()
-    } else null
-    val r = ScriptBuilder.assemble(name, aspect, assets, musicUri, captionsEnabled)
-    val notes = ArrayList<String>()
-    if (fellBack > 0) notes += Lang.t("الصوت المختار فشل في $fellBack مشهد", "The selected voice failed on $fellBack scene(s)")
-    if (silent > 0) notes += Lang.t("$silent مشهد بدون صوت", "$silent scene(s) have no voice")
-    if (imagesFailed > 0) notes += Lang.t("$imagesFailed صورة فشلت واستُخدمت صور بديلة", "$imagesFailed image(s) failed; placeholders were used")
-    if (videosMade > 0) notes += Lang.t("تم إنشاء $videosMade مقطع فيديو AI", "$videosMade AI video clip(s) created")
-    if (videosFailed > 0) notes += Lang.t("فشل توليد الفيديو في $videosFailed مشهد؛ استُخدمت الصور الثابتة بدلًا منها", "$videosFailed AI video request(s) failed; still images were kept")
-    if (r.overLimit) notes += Lang.t("المدة ${r.totalMs / 1000}s تتجاوز 3 دقائق", "Length ${r.totalMs / 1000}s exceeds 3 minutes")
-    return Generated(r.project, notes.joinToString(" · ").ifBlank { Lang.t("تم تجهيز المشروع", "Project prepared") })
-}
