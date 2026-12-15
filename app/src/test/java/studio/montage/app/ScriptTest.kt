@@ -81,7 +81,7 @@ class ScriptTest {
         val audio = result.project.track(TrackType.AUDIO).first().clips
         assertEquals(1, audio.size)
         assertEquals("ambient music", audio.single().name)
-        assertEquals(0.12f, audio.single().volume)
+        assertEquals(0.12f, audio.single().volume, 0.0001f)
         assertTrue(result.project.texts.isEmpty())
     }
 
