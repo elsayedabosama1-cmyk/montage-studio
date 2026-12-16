@@ -24,6 +24,7 @@ class ScriptProductionWorker(context: Context, params: WorkerParameters) : Corou
             return Result.failure(workDataOf("error" to "Invalid production request"))
         }
         setForeground(foregroundInfo())
+        var keepRequest = false
         return try {
             val request = JSONObject(requestFile.readText())
             // WorkManager may restart a worker after process death. Do not silently resubmit
@@ -64,11 +65,13 @@ class ScriptProductionWorker(context: Context, params: WorkerParameters) : Corou
             ProjectStore(applicationContext).save(project)
             Result.success(workDataOf("projectId" to project.id, "projectName" to project.name))
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // Android may stop and restart the job; the restart needs the request file.
+            keepRequest = true
             throw e
         } catch (e: Exception) {
             Result.failure(workDataOf("error" to (e.message ?: e.javaClass.simpleName)))
         } finally {
-            requestFile.delete()
+            if (!keepRequest) requestFile.delete()
         }
     }
 
