@@ -45,6 +45,7 @@ private val tabsEn = listOf("Media", "Text", "Stickers", "Colour", "Audio", "Sma
 fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) {
     val p = vm.project
     var tab by remember { mutableStateOf(0) }
+    // Keep the mobile preview large on first open; the timeline remains one tap away.
     var showTimeline by remember { mutableStateOf(false) }
     var showQuickControls by remember { mutableStateOf(false) }
 
