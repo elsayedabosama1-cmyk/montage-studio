@@ -128,10 +128,10 @@ fun LiteEditorScreen(onBack: () -> Unit) {
                 if (gallerySaved) Text(Lang.t("اتحفظ تلقائيًا في Movies/MontageStudio", "Automatically saved to Movies/MontageStudio"), style = MaterialTheme.typography.labelSmall, color = Accent2)
                 Row {
                     SafeButton2(Lang.t("مشاركة", "Share")) { shareVideo(ctx, f) }
-                    SafeButton2(Lang.t("حفظ", "Save")) {
-                        val saved = saveToGallery(ctx, f)
+                    if (!gallerySaved) SafeButton2(Lang.t("حفظ في الاستوديو", "Save to gallery")) {
+                        gallerySaved = saveToGallery(ctx, f)
                         android.widget.Toast.makeText(ctx,
-                            if (saved) Lang.t("اتحفظ فى الاستوديو: Movies/MontageStudio", "Saved to the gallery: Movies/MontageStudio")
+                            if (gallerySaved) Lang.t("اتحفظ فى الاستوديو: Movies/MontageStudio", "Saved to the gallery: Movies/MontageStudio")
                             else Lang.t("الحفظ فشل. استخدم مشاركة", "Could not save. Use Share"),
                             android.widget.Toast.LENGTH_LONG).show()
                     }
