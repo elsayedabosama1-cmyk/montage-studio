@@ -212,7 +212,6 @@ fun saveToGallery(ctx: Context, f: File): Boolean {
         }
         val resolver = ctx.contentResolver
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-        resolver.openOutputStream(uri)?.use { out -> f.inputStream().use { it.copyTo(out) } }
         val stream = resolver.openOutputStream(uri) ?: run {
             resolver.delete(uri, null, null)
             return false
