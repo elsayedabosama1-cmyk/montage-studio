@@ -523,8 +523,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             onProgress = { exportProgress = it },
             onDone = { r ->
                 exportProgress = -1
-                if (r.isSuccess) { exportPath = r.getOrNull()?.absolutePath; message = Lang.t("التصدير خلص", "Export finished") }
-                else exportError = r.exceptionOrNull()?.message ?: Lang.t("فشل التصدير", "Export failed")
+                if (r.isSuccess) {
+                    val exported = r.getOrNull()
+                    exportPath = exported?.absolutePath
+                    val savedToGallery = exported?.let { saveToGallery(ctx, it) } == true
+                    message = if (savedToGallery)
+                        Lang.t("تم التصدير والحفظ تلقائيًا في Movies/MontageStudio", "Exported and saved to Movies/MontageStudio")
+                    else
+                        Lang.t("اكتمل التصدير، لكن تعذر الحفظ التلقائي في المعرض. استخدم زر الحفظ.", "Export finished, but automatic gallery save failed. Use Save to gallery.")
+                } else exportError = r.exceptionOrNull()?.message ?: Lang.t("فشل التصدير", "Export failed")
             })
         exportJob = job
         job.start()
