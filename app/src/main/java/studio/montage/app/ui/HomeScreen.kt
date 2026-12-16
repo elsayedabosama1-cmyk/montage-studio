@@ -33,30 +33,43 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onFastEdit: () -> 
     var newName by remember { mutableStateOf("") }
     var askName by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(Bg).padding(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("MONTAGE STUDIO", style = MaterialTheme.typography.titleMedium, color = Accent)
-                Text(Lang.t("محرر الفيديو الشخصى", "Personal video editor"),
-                    style = MaterialTheme.typography.labelSmall, color = Muted)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Bg),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("MONTAGE STUDIO", style = MaterialTheme.typography.titleMedium, color = Accent)
+                    Text(Lang.t("محرر الفيديو الشخصى", "Personal video editor"),
+                        style = MaterialTheme.typography.labelSmall, color = Muted)
+                }
+                GlyphButton("🎨", Lang.t("الهوية", "Brand")) { onBrand() }
+                GlyphButton("⚙", Lang.t("إعدادات", "Settings")) { onSettings() }
             }
-            GlyphButton("🎨", Lang.t("الهوية", "Brand")) { onBrand() }
-            GlyphButton("⚙", Lang.t("إعدادات", "Settings")) { onSettings() }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(Lang.t("مشروع جديد", "New project"), Modifier.weight(1f), primary = true) { askName = true }
-            Btn(Lang.t("مونتاج سريع", "Fast edit"), Modifier.weight(1f)) { onFastEdit() }
-            Btn(Lang.t("استوديو إنتاج الفيديو", "AI video studio"), Modifier.weight(1f)) { onScript() }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Btn(Lang.t("مشروع جديد", "New project"), Modifier.weight(1f), primary = true) { askName = true }
+                    Btn(Lang.t("مونتاج سريع", "Fast edit"), Modifier.weight(1f)) { onFastEdit() }
+                }
+                Btn(Lang.t("استوديو إنتاج الفيديو", "AI video studio"), Modifier.fillMaxWidth()) { onScript() }
+                Btn(Lang.t("فحص التصدير", "Export check"), Modifier.fillMaxWidth(), glyph = "✓") { onDiagnostics() }
+            }
         }
-        Btn(Lang.t("فحص التصدير", "Export check"), Modifier.fillMaxWidth(), glyph = "✓") { onDiagnostics() }
-        Text(Lang.t("مشاريعى", "My projects"), style = MaterialTheme.typography.titleSmall, color = OnDark,
-            modifier = Modifier.padding(vertical = 6.dp))
+        item {
+            Text(Lang.t("مشاريعى", "My projects"), style = MaterialTheme.typography.titleSmall, color = OnDark,
+                modifier = Modifier.padding(top = 4.dp))
+        }
         if (vm.projects.isEmpty()) {
-            EmptyState(Lang.t("لا توجد مشاريع بعد. ابدأ بمشروع جديد.",
-                "No projects yet. Start a new one."), Lang.t("مشروع جديد", "New project")) { askName = true }
-        }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            items(vm.projects) { pr -> ProjectRow(pr, vm, onOpenEditor) }
+            item {
+                EmptyState(Lang.t("لا توجد مشاريع بعد. ابدأ بمشروع جديد.",
+                    "No projects yet. Start a new one."), Lang.t("مشروع جديد", "New project")) { askName = true }
+            }
+        } else {
+            items(vm.projects, key = { it.id }) { pr -> ProjectRow(pr, vm, onOpenEditor) }
         }
     }
     if (askName) {
