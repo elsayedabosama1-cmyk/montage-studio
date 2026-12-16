@@ -54,6 +54,7 @@ fun LiteEditorScreen(onBack: () -> Unit) {
     var outMs by remember { mutableStateOf(0f) }
     var progress by remember { mutableStateOf(-1) }
     var result by remember { mutableStateOf<File?>(null) }
+    var gallerySaved by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
 
@@ -108,12 +109,12 @@ fun LiteEditorScreen(onBack: () -> Unit) {
                             .let { p -> p.copy(tracks = p.tracks.map { if (it.id == p.main.id) it.copy(clips = listOf(trimmed)) else it }) }
                         val dir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "exports").apply { mkdirs() }
                         val out = File(dir, "lite_${System.currentTimeMillis()}.mp4")
-                        error = null; result = null; progress = 0
+                        error = null; result = null; gallerySaved = false; progress = 0
                         ExportJob(ctx, project, ExportOptions(shortSide = 720, codec = Codec.H264), out,
                             onProgress = { progress = it },
                             onDone = { r ->
                                 progress = -1
-                                if (r.isSuccess) result = r.getOrNull()
+                                if (r.isSuccess) { result = r.getOrNull(); gallerySaved = result?.let { saveToGallery(ctx, it) } == true }
                                 else error = r.exceptionOrNull()?.message ?: Lang.t("فشل التصدير", "Export failed")
                             }).start()
                     }.padding(14.dp)) {
@@ -124,12 +125,13 @@ fun LiteEditorScreen(onBack: () -> Unit) {
             result?.let { f ->
                 Text(Lang.t("جاهز: ${f.name}", "Ready: ${f.name}"), style = MaterialTheme.typography.labelSmall, color = Accent2,
                     modifier = Modifier.padding(vertical = 6.dp))
+                if (gallerySaved) Text(Lang.t("اتحفظ تلقائيًا في Movies/MontageStudio", "Automatically saved to Movies/MontageStudio"), style = MaterialTheme.typography.labelSmall, color = Accent2)
                 Row {
                     SafeButton2(Lang.t("مشاركة", "Share")) { shareVideo(ctx, f) }
-                    SafeButton2(Lang.t("حفظ", "Save")) {
-                        val saved = saveToGallery(ctx, f)
+                    if (!gallerySaved) SafeButton2(Lang.t("حفظ في الاستوديو", "Save to gallery")) {
+                        gallerySaved = saveToGallery(ctx, f)
                         android.widget.Toast.makeText(ctx,
-                            if (saved) Lang.t("اتحفظ فى الاستوديو: Movies/MontageStudio", "Saved to the gallery: Movies/MontageStudio")
+                            if (gallerySaved) Lang.t("اتحفظ فى الاستوديو: Movies/MontageStudio", "Saved to the gallery: Movies/MontageStudio")
                             else Lang.t("الحفظ فشل. استخدم مشاركة", "Could not save. Use Share"),
                             android.widget.Toast.LENGTH_LONG).show()
                     }
