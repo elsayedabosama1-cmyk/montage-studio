@@ -22,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,6 +111,44 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
         approved = false
     }
 
+    suspend fun watch(id: UUID) {
+        activeWorkId = id
+        busy = true
+        var info: androidx.work.WorkInfo? = null
+        while (info == null || !info.state.isFinished) {
+            info = withContext(Dispatchers.IO) { WorkManager.getInstance(ctx).getWorkInfoById(id).get() }
+            info?.progress?.getString("status")?.let { status = it }
+            if (info == null || !info.state.isFinished) delay(1000)
+        }
+        val finishedInfo = info ?: return
+        busy = false
+        activeWorkId = null
+        when (finishedInfo.state) {
+            androidx.work.WorkInfo.State.SUCCEEDED -> {
+                val projectId = finishedInfo.outputData.getString("projectId")
+                val project = projectId?.let { ProjectStore(ctx).load(it) }
+                if (project != null) {
+                    vm.load(project)
+                    vm.saveNow()
+                    status = Lang.t("اكتمل الإنتاج وتم فتح المشروع في المحرر.", "Production completed and the project is open in the editor.")
+                    onDone()
+                } else {
+                    status = Lang.t("اكتمل الإنتاج لكن تعذّر تحميل المشروع المحفوظ.", "Production completed but the saved project could not be loaded.")
+                }
+            }
+            androidx.work.WorkInfo.State.FAILED -> status = finishedInfo.outputData.getString("error")
+                ?: Lang.t("فشل الإنتاج. يمكنك المحاولة مرة أخرى.", "Production failed. You can try again.")
+            androidx.work.WorkInfo.State.CANCELLED -> status = Lang.t("تم إلغاء الإنتاج.", "Production was cancelled.")
+            else -> status = Lang.t("انتهت مهمة الإنتاج بحالة غير متوقعة.", "Production ended unexpectedly.")
+        }
+    }
+
+    // Coming back to this screen picks up a production that is still running.
+    LaunchedEffect(Unit) {
+        val running = withContext(Dispatchers.IO) { unfinishedProduction(ctx) }
+        if (running != null && job == null) job = scope.launch { watch(running) }
+    }
+
     fun startProduction() {
         confirmProduction = false
         val requestDir = File(ctx.filesDir, "production").apply { mkdirs() }
@@ -141,39 +180,20 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
         val work = OneTimeWorkRequestBuilder<ScriptProductionWorker>()
             .setInputData(workDataOf("requestPath" to requestFile.absolutePath))
             .build()
-        activeWorkId = work.id
-        WorkManager.getInstance(ctx).enqueueUniqueWork("montage-production-${work.id}", ExistingWorkPolicy.KEEP, work)
         busy = true
-        status = Lang.t("بدأ الإنتاج في الخلفية. يمكنك متابعة استخدام الهاتف.", "Production started in the background. You can keep using your phone.")
         job = scope.launch {
-            var info: androidx.work.WorkInfo? = null
-            while (info == null || !info.state.isFinished) {
-                info = withContext(Dispatchers.IO) {
-                    WorkManager.getInstance(ctx).getWorkInfoById(work.id).get()
+            // One production at a time: if one is still running, follow it instead of paying for a second.
+            val running = withContext(Dispatchers.IO) { unfinishedProduction(ctx) }
+            if (running != null) {
+                requestFile.delete()
+                status = Lang.t("فيه إنتاج شغال بالفعل، مش هيتبدأ طلب جديد.", "A production is already running; no new request was started.")
+                watch(running)
+            } else {
+                withContext(Dispatchers.IO) {
+                    WorkManager.getInstance(ctx).enqueueUniqueWork(PRODUCTION_WORK, ExistingWorkPolicy.KEEP, work).result.get()
                 }
-                info?.progress?.getString("status")?.let { status = it }
-                if (info == null || !info.state.isFinished) delay(1000)
-            }
-            val finishedInfo = info ?: return@launch
-            busy = false
-            activeWorkId = null
-            when (finishedInfo.state) {
-                androidx.work.WorkInfo.State.SUCCEEDED -> {
-                    val projectId = finishedInfo.outputData.getString("projectId")
-                    val project = projectId?.let { ProjectStore(ctx).load(it) }
-                    if (project != null) {
-                        vm.load(project)
-                        vm.saveNow()
-                        status = Lang.t("اكتمل الإنتاج وتم فتح المشروع في المحرر.", "Production completed and the project is open in the editor.")
-                        onDone()
-                    } else {
-                        status = Lang.t("اكتمل الإنتاج لكن تعذّر تحميل المشروع المحفوظ.", "Production completed but the saved project could not be loaded.")
-                    }
-                }
-                androidx.work.WorkInfo.State.FAILED -> status = finishedInfo.outputData.getString("error")
-                    ?: Lang.t("فشل الإنتاج. يمكنك المحاولة مرة أخرى.", "Production failed. You can try again.")
-                androidx.work.WorkInfo.State.CANCELLED -> status = Lang.t("تم إلغاء الإنتاج.", "Production was cancelled.")
-                else -> status = Lang.t("انتهت مهمة الإنتاج بحالة غير متوقعة.", "Production ended unexpectedly.")
+                status = Lang.t("بدأ الإنتاج في الخلفية. يمكنك متابعة استخدام الهاتف.", "Production started in the background. You can keep using your phone.")
+                watch(work.id)
             }
         }
     }
@@ -397,3 +417,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     }
 }
 
+private const val PRODUCTION_WORK = "montage-production"
+
+private fun unfinishedProduction(ctx: android.content.Context): UUID? =
+    WorkManager.getInstance(ctx).getWorkInfosForUniqueWork(PRODUCTION_WORK).get().firstOrNull { !it.state.isFinished }?.id

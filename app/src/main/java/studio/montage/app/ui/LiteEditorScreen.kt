@@ -126,7 +126,13 @@ fun LiteEditorScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(vertical = 6.dp))
                 Row {
                     SafeButton2(Lang.t("مشاركة", "Share")) { shareVideo(ctx, f) }
-                    SafeButton2(Lang.t("حفظ", "Save")) { saveToGallery(ctx, f) }
+                    SafeButton2(Lang.t("حفظ", "Save")) {
+                        val saved = saveToGallery(ctx, f)
+                        android.widget.Toast.makeText(ctx,
+                            if (saved) Lang.t("اتحفظ فى الاستوديو: Movies/MontageStudio", "Saved to the gallery: Movies/MontageStudio")
+                            else Lang.t("الحفظ فشل. استخدم مشاركة", "Could not save. Use Share"),
+                            android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
