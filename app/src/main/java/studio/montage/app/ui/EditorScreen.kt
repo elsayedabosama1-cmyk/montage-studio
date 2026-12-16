@@ -45,7 +45,8 @@ private val tabsEn = listOf("Media", "Text", "Stickers", "Colour", "Audio", "Sma
 fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) {
     val p = vm.project
     var tab by remember { mutableStateOf(0) }
-    var showTimeline by remember { mutableStateOf(true) }
+    var showTimeline by remember { mutableStateOf(false) }
+    var showQuickControls by remember { mutableStateOf(false) }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importMedia(uris)
@@ -88,26 +89,34 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) 
             GlyphButton(if (showTimeline) "▾" else "▴", Lang.t("الشريط", "Timeline")) { showTimeline = !showTimeline }
         }
 
-        // ---------- master volume ----------
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Lang.t("الصوت العام للمشروع", "Project master"), style = MaterialTheme.typography.labelSmall, color = OnDark)
-            Slider(
-                value = p.masterVolume.coerceIn(0f, 2f),
-                onValueChange = { vm.setMasterVolume(it) },
-                onValueChangeFinished = { vm.commitLive() },
-                valueRange = 0f..2f,
-                colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = Surface2),
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-            )
-            Text(ltr("${(p.masterVolume * 100).toInt()}%"), style = MaterialTheme.typography.labelSmall, color = Accent2)
+        // ---------- compact quick controls (collapsed by default to give the preview more room) ----------
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Btn(if (showQuickControls) Lang.t("إخفاء المقاس والصوت", "Hide ratio & volume") else Lang.t("المقاس والصوت", "Ratio & volume")) {
+                showQuickControls = !showQuickControls
+            }
+            Box(Modifier.weight(1f))
+            Text(Lang.t("المعاينة أكبر", "Larger preview"), style = MaterialTheme.typography.labelSmall, color = Muted)
         }
-
-        // ---------- aspect ratio ----------
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(Lang.t("المقاس", "Ratio"), style = MaterialTheme.typography.labelSmall, color = OnDark)
-            studio.montage.app.model.Aspect.entries.forEach { a ->
-                Chip(a.label, p.aspect == a) { vm.setAspect(a) }
+        if (showQuickControls) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(Lang.t("الصوت", "Volume"), style = MaterialTheme.typography.labelSmall, color = OnDark)
+                Slider(
+                    value = p.masterVolume.coerceIn(0f, 2f),
+                    onValueChange = { vm.setMasterVolume(it) },
+                    onValueChangeFinished = { vm.commitLive() },
+                    valueRange = 0f..2f,
+                    colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = Surface2),
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                )
+                Text(ltr("${(p.masterVolume * 100).toInt()}%"), style = MaterialTheme.typography.labelSmall, color = Accent2)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(Lang.t("المقاس", "Ratio"), style = MaterialTheme.typography.labelSmall, color = OnDark)
+                studio.montage.app.model.Aspect.entries.forEach { a ->
+                    Chip(a.label, p.aspect == a) { vm.setAspect(a) }
+                }
             }
         }
 
