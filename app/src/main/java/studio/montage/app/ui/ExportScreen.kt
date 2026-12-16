@@ -202,7 +202,9 @@ fun shareVideo(ctx: Context, f: File): Boolean {
 }
 
 fun saveToGallery(ctx: Context, f: File): Boolean {
-    if (Build.VERSION.SDK_INT < 29) return false
+    if (Build.VERSION.SDK_INT < 29 || !f.isFile || f.length() <= 0L) return false
+    val resolver = ctx.contentResolver
+    var inserted: android.net.Uri? = null
     return try {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, f.name)
@@ -210,15 +212,16 @@ fun saveToGallery(ctx: Context, f: File): Boolean {
             put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MontageStudio")
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
-        val resolver = ctx.contentResolver
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-        val stream = resolver.openOutputStream(uri) ?: run {
-            resolver.delete(uri, null, null)
-            return false
-        }
+        inserted = uri
+        val stream = resolver.openOutputStream(uri) ?: throw java.io.IOException("Cannot open gallery output")
         stream.use { output -> f.inputStream().use { input -> input.copyTo(output) } }
-        values.clear(); values.put(MediaStore.Video.Media.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
+        values.clear()
+        values.put(MediaStore.Video.Media.IS_PENDING, 0)
+        if (resolver.update(uri, values, null, null) <= 0) throw java.io.IOException("Cannot publish gallery video")
         true
-    } catch (_: Exception) { false }
+    } catch (_: Exception) {
+        inserted?.let { runCatching { resolver.delete(it, null, null) } }
+        false
+    }
 }
