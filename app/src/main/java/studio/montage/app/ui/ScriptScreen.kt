@@ -115,14 +115,53 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
         activeWorkId = id
         busy = true
         var info: androidx.work.WorkInfo? = null
-        while (info == null || !info.state.isFinished) {
-            info = withContext(Dispatchers.IO) { WorkManager.getInstance(ctx).getWorkInfoById(id).get() }
-            info?.progress?.getString("status")?.let { status = it }
-            if (info == null || !info.state.isFinished) delay(1000)
+        val watchStartedAt = android.os.SystemClock.elapsedRealtime()
+        var missingSince: Long? = null
+        try {
+            while (true) {
+                val polled = withContext(Dispatchers.IO) {
+                    WorkManager.getInstance(ctx).getWorkInfoById(id).get()
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (polled == null) {
+                    // WorkManager can briefly return no row while its database is being updated.
+                    // Do not spin forever if the work record has actually disappeared.
+                    if (missingSince == null) missingSince = now
+                    if (now - missingSince!! >= WORK_INFO_MISSING_TIMEOUT_MS) {
+                        status = Lang.t(
+                            "تعذّر العثور على مهمة الإنتاج بعد الانتظار. افتح سجل الإنتاج وحاول مرة أخرى.",
+                            "The production task could not be found after waiting. Check production history and try again."
+                        )
+                        break
+                    }
+                } else {
+                    missingSince = null
+                    info = polled
+                    polled.progress.getString("status")?.let { status = it }
+                    if (polled.state.isFinished) break
+                }
+
+                if (now - watchStartedAt >= PRODUCTION_WATCH_TIMEOUT_MS) {
+                    status = Lang.t(
+                        "تجاوزت متابعة الإنتاج الحد الزمني. قد تستمر المهمة في الخلفية؛ ارجع للشاشة لاحقًا للتحقق من حالتها.",
+                        "Production monitoring timed out. The background task may still be running; return later to check its status."
+                    )
+                    break
+                }
+                delay(WORK_INFO_POLL_INTERVAL_MS)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            status = Lang.t("تعذّرت متابعة حالة الإنتاج: ", "Could not monitor production: ") +
+                (error.message ?: error.javaClass.simpleName)
+        } finally {
+            busy = false
+            activeWorkId = null
         }
-        val finishedInfo = info ?: return
-        busy = false
-        activeWorkId = null
+
+        val finishedInfo = info
+        if (finishedInfo == null || !finishedInfo.state.isFinished) return
         when (finishedInfo.state) {
             androidx.work.WorkInfo.State.SUCCEEDED -> {
                 val projectId = finishedInfo.outputData.getString("projectId")
@@ -418,6 +457,9 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
 }
 
 private const val PRODUCTION_WORK = "montage-production"
+private const val WORK_INFO_POLL_INTERVAL_MS = 1_000L
+private const val WORK_INFO_MISSING_TIMEOUT_MS = 120_000L
+private const val PRODUCTION_WATCH_TIMEOUT_MS = 4 * 60 * 60 * 1_000L
 
 private fun unfinishedProduction(ctx: android.content.Context): UUID? =
     WorkManager.getInstance(ctx).getWorkInfosForUniqueWork(PRODUCTION_WORK).get().firstOrNull { !it.state.isFinished }?.id
