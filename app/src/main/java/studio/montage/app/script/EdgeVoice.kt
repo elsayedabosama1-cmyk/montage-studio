@@ -12,7 +12,14 @@ import kotlin.coroutines.resume
 
 /** Egyptian neural voice through the Edge read-aloud service (free, no key). Unofficial endpoint. */
 class EdgeVoice(private val voice: String) : VoiceProvider {
-    private val client = OkHttpClient.Builder().readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+    // Bounded timeouts: with readTimeout(0) a stalled socket stayed open forever and held the
+    // production worker until its cap. The coroutine already gives each attempt 60s; these make
+    // the socket itself give up too, and pingInterval closes one that silently goes dead.
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+        .pingInterval(20, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
     private var skewSec = 0.0
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
