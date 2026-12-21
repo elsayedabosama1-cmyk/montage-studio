@@ -879,9 +879,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        super.onCleared()
         saveJob?.cancel()
-        if (project.id !in deletedIds) store.save(project)
+        if (project.id !in deletedIds) {
+            val saved = store.save(project)
+            if (!saved) {
+                isSaved = false
+                android.util.Log.e("EditorViewModel", "Final project save failed during ViewModel cleanup; the project remains unsaved.")
+            }
+        }
+        super.onCleared()
         try { player.release() } catch (_: Exception) {}
         try { audioPlayer.release() } catch (_: Exception) {}
     }
