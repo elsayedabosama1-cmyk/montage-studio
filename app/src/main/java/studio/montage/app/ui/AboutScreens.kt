@@ -41,6 +41,9 @@ import java.util.Locale
 const val SOURCE_URL = "https://github.com/elsayedabosama1-cmyk/montage-studio"
 const val RELEASES_URL = "https://github.com/elsayedabosama1-cmyk/montage-studio/releases"
 
+/** The support address the owner created for the apps. No personal address, no phone number. */
+const val SUPPORT_EMAIL = "elsayed.app.support@gmail.com"
+
 /**
  * The published policy page. If it is ever emptied again, the Legal screen says so instead of
  * showing a button that opens nothing.
@@ -55,6 +58,15 @@ private fun openUrl(ctx: Context, url: String): Boolean {
     } catch (e: Exception) {
         false
     }
+}
+
+private fun sendEmail(ctx: Context, address: String): Boolean = try {
+    ctx.startActivity(
+        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+    true
+} catch (e: Exception) {
+    false
 }
 
 @Composable
@@ -229,10 +241,17 @@ fun SupportScreen(onBack: () -> Unit) {
     }
 
     Frame(Lang.t("الدعم والمطور", "Support and developer"), onBack) {
-        SectionTitle(Lang.t("إزاى تبلّغ عن مشكلة", "How to report a problem"))
-        Text(Lang.t("اكتب أربع حاجات: الإصدار، نسخة أندرويد، إيه اللي حصل، وإيه الخطوات اللي عملتها قبله. الأربعة موجودين تحت زرار النسخ.",
-            "Four things: the version, the Android version, what happened, and the steps before it. The copy button below has the first two."),
-            style = MaterialTheme.typography.labelSmall, color = OnDark)
+        SectionTitle(Lang.t("المطور", "Developer"))
+        AboutRow("👤", Lang.t("المطور", "Developer"), "Elsayed Mohamed")
+        AboutRow("✉", Lang.t("البريد", "Email"), SUPPORT_EMAIL, onClick = {
+            if (!sendEmail(ctx, SUPPORT_EMAIL)) linkFailed = true
+        })
+        if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح البريد.", "No app on this device can open email."))
+        Text(Lang.t("لأى مشكلة فى التطبيق، ابعت على البريد ده واكتب نوع التطبيق ورقم إصداره.",
+            "For any problem with the app, write to this address with the app name and its version number."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark, modifier = Modifier.padding(top = 6.dp))
+
+        SectionTitle(Lang.t("قبل ما تبعت", "Before you send"))
         Btn(if (copied) Lang.t("اتنسخ ✓", "Copied ✓") else Lang.t("انسخ بيانات الإصدار والجهاز", "Copy version and device info"),
             Modifier.fillMaxWidth(), primary = true) {
             clip.setText(AnnotatedString(block))
@@ -240,18 +259,8 @@ fun SupportScreen(onBack: () -> Unit) {
         }
         if (copied) Text(block.trim(), style = MaterialTheme.typography.labelSmall, color = Muted,
             modifier = Modifier.padding(top = 4.dp))
-
-        SectionTitle(Lang.t("مكان المشاكل والاقتراحات", "Where issues and requests go"))
-        LinkRow(Lang.t("افتح صفحة المشاكل على GitHub", "Open the GitHub issues page"),
-            "$SOURCE_URL/issues") { linkFailed = true }
-        if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح اللينك ده.", "No app on this device can open that link."))
-
-        SectionTitle(Lang.t("المطور", "Developer"))
-        Text(Lang.t("تطبيق شخصى، بيتبنى ويتراجع من صاحبه. مفيش بريد ولا رقم تليفون جوه التطبيق — كل التواصل عبر صفحة المشاكل.",
-            "A personal app, built and reviewed by its owner. No email or phone number is kept inside the app: all contact goes through the issues page."),
-            style = MaterialTheme.typography.labelSmall, color = Muted)
-        Hint(Lang.t("أى رسالة عن التطبيق تتحول لصفحة المشاكل، عشان تفضل محفوظة ومعاها تفاصيل الإصدار.",
-            "Anything about the app goes to the issues page, so it stays recorded next to the version details."))
+        Hint(Lang.t("البيانات دى بتوفر وقت كبير فى معرفة المشكلة: الإصدار ورقم البناء ونسخة أندرويد.",
+            "These details save a lot of time: the version, the build number and the Android version."))
     }
 }
 
@@ -394,7 +403,7 @@ fun TermsScreen(onBack: () -> Unit) {
         Text(Lang.t("Kotlin وJetpack Compose وMedia3 (Apache 2.0). من غير FFmpeg، فمفيش ترخيص GPL جواه.",
             "Kotlin, Jetpack Compose and Media3 (Apache 2.0). No FFmpeg, so no GPL component is included."),
             style = MaterialTheme.typography.labelSmall, color = OnDark)
-        LinkRow(Lang.t("صفحة الدعم", "Support page"), "$SOURCE_URL/issues") { linkFailed = true }
+        LinkRow(Lang.t("راسل الدعم", "Contact support"), "mailto:$SUPPORT_EMAIL") { linkFailed = true }
         if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح اللينك ده.", "No app on this device can open that link."))
     }
 }
