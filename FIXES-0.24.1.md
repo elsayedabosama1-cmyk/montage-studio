@@ -53,6 +53,21 @@ No rewrite, no feature removed, signing untouched.
 Both are plain sentences in the existing style; no behaviour changed.
 - Undo/redo left exactly as it was.
 
+## Signature fix after the failed build
+
+`ui/EditorScreen.kt` and `ui/ExportScreen.kt` in the previous zip came from a pre-merge snapshot and had lost
+two parameters that master's `MainActivity.kt` passes. Both files are now master's own versions with the two
+additions re-applied inside them:
+
+- `EditorScreen(vm, onBack, onExport, initialTab: Int = 0)` — unchanged; `remember(initialTab)` still decides
+  the opening tab; the `ON_STOP` save was inserted right after `val p = vm.project`.
+- `ExportScreen(vm, onBack, defaultShortSide: Int = 1080, defaultCodec: Codec = Codec.H264)` — unchanged;
+  `remember(defaultShortSide)` and `remember(defaultCodec)` still seed quality and codec; the overlay note was
+  added under the output line.
+
+`MainActivity.kt` was not touched. `EditorViewModel.kt`, `media/Export.kt` and `Panels.kt` match master's line
+counts and only carry the changes listed above.
+
 ## Needs a device test (cannot be proven from code)
 
 - Real encode, cancel mid-export, and a kill of the app during export (does the partial file disappear).
