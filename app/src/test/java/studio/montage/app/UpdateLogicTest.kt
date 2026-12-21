@@ -16,7 +16,7 @@ class UpdateLogicTest {
 
     private fun manifest(code: Int, version: String = "0.21.0",
                          url: String = "https://github.com/elsayedabosama1-cmyk/montage-studio/releases/tag/montage-apk"): String =
-        """{"montage":{"version":"$version","versionCode":$code,"url":"$url"},"photo-cleaner":{"version":"1.4.0","versionCode":11,"url":"https://github.com/x/y"}}"""
+        """{"updated":"2026-12-21","apps":{"montage-studio":{"version":"$version","versionCode":$code,"url":"$url","apk":"https://github.com/elsayedabosama1-cmyk/montage-studio/releases/download/montage-apk/x.apk"},"photo-cleaner":{"version":"1.4.0","versionCode":11,"url":"https://github.com/x/y"}}}"""
 
     @Test fun newerWhenManifestCodeIsHigher() {
         val r = UpdateLogic.parseManifest(manifest(21), installedCode = 12)
@@ -36,8 +36,13 @@ class UpdateLogicTest {
     }
 
     @Test fun missingEntryIsAFailureNotUpToDate() {
-        val body = """{"photo-cleaner":{"version":"1.4.0","versionCode":11,"url":"https://github.com/x/y"}}"""
+        val body = """{"apps":{"photo-cleaner":{"version":"1.4.0","versionCode":11,"url":"https://github.com/x/y"}}}"""
         assertTrue(UpdateLogic.parseManifest(body, installedCode = 12) is UpdateLogic.Result.Failed)
+    }
+
+    @Test fun flatManifestStillWorks() {
+        val body = """{"montage-studio":{"version":"0.30.0","versionCode":30,"url":"https://github.com/elsayedabosama1-cmyk/montage-studio/releases/tag/montage-apk"}}"""
+        assertTrue(UpdateLogic.parseManifest(body, installedCode = 24) is UpdateLogic.Result.Newer)
     }
 
     @Test fun zeroVersionCodeIsAFailure() {
@@ -70,7 +75,7 @@ class UpdateLogicTest {
     }
 
     @Test fun otherAppsEntryIsNotUsedForMontage() {
-        val body = """{"photo-cleaner":{"version":"9.9.9","versionCode":99,"url":"https://github.com/x/y"}}"""
+        val body = """{"apps":{"photo-cleaner":{"version":"9.9.9","versionCode":99,"url":"https://github.com/x/y"}}}"""
         assertTrue(UpdateLogic.parseManifest(body, installedCode = 12) is UpdateLogic.Result.Failed)
     }
 }
