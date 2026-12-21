@@ -42,12 +42,24 @@ No rewrite, no feature removed, signing untouched.
 - **`saveNow()` is still synchronous** on the back-press path (one JSON write per navigation). It is small and
   intentional; say if you want it made asynchronous too.
 
+## UI notes added (owner's decision)
+
+- Export screen, under the output line: the overlay track is shown in the preview but is not rendered into the
+  final file on the current Media3 version, and the layer can be exported as its own project. Coloured text so it
+  is read before the export starts. `ui/ExportScreen.kt`.
+- Audio panel, under the karaoke switch: noise reduction and vocal removal are applied to the final file at
+  export and the preview does not play them, with the suggestion to export a short clip to hear it.
+  `ui/Panels.kt`.
+Both are plain sentences in the existing style; no behaviour changed.
+- Undo/redo left exactly as it was.
+
 ## Needs a device test (cannot be proven from code)
 
 - Real encode, cancel mid-export, and a kill of the app during export (does the partial file disappear).
 - The new space guard's numbers against a real 1080p/4K export.
 - Gallery save on Android 10+ and the share sheet.
 - Whether the `ON_STOP` save is fast enough on a large project (it writes JSON only; media is referenced, not copied).
+- That both new UI sentences are visible on a phone (no clipping, readable in Arabic RTL and English).
 
 ## Not done here
 

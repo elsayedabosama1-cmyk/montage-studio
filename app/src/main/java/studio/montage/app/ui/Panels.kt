@@ -335,6 +335,8 @@ fun AudioPanel(vm: EditorViewModel, onAddAudio: () -> Unit) {
             Lang.t("بيشيل الصوت اللى فى النص (الغنا) من تسجيل ستيريو. مش عزل كلام عن موسيقى، ومش بيعمل حاجة على تسجيل أحادى القناة.",
                 "Removes the centre vocal from a stereo recording. This is not speech isolation, and it does nothing on a mono recording."))
         BtnRow((if (p.karaoke) Lang.t("إيقاف", "Turn off") else Lang.t("تشغيل", "Turn on")) to { vm.setKaraoke(!p.karaoke) })
+        Hint(Lang.t("التنقية وإلغاء الغنا بيتطبقوا على الملف النهائي وقت التصدير، والمعاينة مش بتشغّلهم. لو عايز تسمع الفرق، صدّر مقطع قصير وجرّبه.",
+            "Noise reduction and vocal removal are applied to the final file at export; the preview does not play them. To hear the difference, export a short clip and play it."))
         SectionTitle(Lang.t("مؤثرات صوتية من الهوية", "Brand sound effects"))
         if (vm.brand.soundEffectUris.isEmpty()) {
             Text(Lang.t("أضف مؤثرات من شاشة الهوية البصرية", "Add effects in the brand kit"),
