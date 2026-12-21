@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +79,30 @@ private fun LinkRow(label: String, url: String, onFail: () -> Unit) {
 // ---------------------------------------------------------------- About
 
 @Composable
+private fun AboutRow(icon: String, label: String, value: String, valueColor: Color = OnDark,
+                     onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .background(Surface1, RoundedCornerShape(10.dp))
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, style = MaterialTheme.typography.titleSmall, color = Accent,
+            modifier = Modifier.padding(end = 10.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = OnDark, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.labelSmall, color = valueColor)
+    }
+}
+
+@Composable
+private fun VersionBadge(text: String) {
+    Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White,
+        modifier = Modifier.background(Accent, RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+}
+
+@Composable
 fun AboutScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var checking by remember { mutableStateOf(false) }
@@ -88,35 +113,61 @@ fun AboutScreen(onBack: () -> Unit) {
 
     val version = AppInfo.versionName(ctx)
     val code = AppInfo.versionCode(ctx)
-    val lastText = if (lastMs <= 0L) Lang.t("لسه ما اتعملش من هنا", "not run from this screen yet")
-    else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(lastMs))
+    val stamp = if (lastMs <= 0L) "" else SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(lastMs))
+
+    // The state line under "last check" says what the check found, never more than it knows.
+    val stateText = when (val r = result) {
+        is UpdateLogic.Result.Newer -> "${Lang.t("فيه تحديث", "update available")} · $stamp"
+        is UpdateLogic.Result.Current -> "${Lang.t("آخر إصدار", "up to date")} · $stamp"
+        is UpdateLogic.Result.Failed -> "${Lang.t("تعذّر الفحص", "check failed")} · $stamp"
+        null -> if (lastMs <= 0L) Lang.t("لسه ما اتعملش", "not checked yet") else stamp
+    }
 
     Frame(Lang.t("عن التطبيق", "About"), onBack) {
-        SectionTitle(Lang.t("التطبيق", "The app"))
-        Text("MONTAGE STUDIO", style = MaterialTheme.typography.titleMedium, color = OnDark)
-        Text(ltr("${Lang.t("الإصدار", "Version")} $version ($code)"),
-            style = MaterialTheme.typography.bodyMedium, color = Accent2, modifier = Modifier.padding(top = 2.dp))
-        Text(ltr("studio.montage.app"), style = MaterialTheme.typography.labelSmall, color = Muted)
+        // Header: icon, name, version badge, one line about what the app is.
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(studio.montage.app.R.mipmap.ic_launcher),
+                contentDescription = null,
+                modifier = Modifier.size(56.dp).background(Surface2, RoundedCornerShape(14.dp))
+            )
+            Column(Modifier.padding(start = 12.dp)) {
+                Text("MONTAGE STUDIO", style = MaterialTheme.typography.titleMedium, color = OnDark)
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VersionBadge("v$version")
+                    Text(ltr(" ($code)"), style = MaterialTheme.typography.labelSmall, color = Muted)
+                }
+            }
+        }
         Text(Lang.t("محرر فيديو شخصى: تحرير وتحليل وتصدير على الجهاز، بدون FFmpeg، وبدون رفع أى فيديو.",
             "A personal video editor: editing, analysis and export on the device, no FFmpeg, no uploads."),
-            style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 6.dp))
+            style = MaterialTheme.typography.labelSmall, color = Muted)
 
-        SectionTitle(Lang.t("التحديث", "Update"),
-            Lang.t("بيقرأ ملف عام فيه آخر إصدار لكل تطبيق. مفيش أى بيانات عنك بتتبعت.",
-                "Reads one public file that lists the newest version of each app. Nothing about you is sent."))
-        Text(ltr("${Lang.t("آخر فحص", "Last check")}: $lastText"),
-            style = MaterialTheme.typography.labelSmall, color = OnDark)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Lang.t("افحص عند فتح التطبيق", "Check when the app opens"),
-                style = MaterialTheme.typography.labelSmall, color = OnDark, modifier = Modifier.weight(1f))
+        SectionTitle(Lang.t("الحالة", "Status"))
+        AboutRow("🏷", Lang.t("الإصدار", "Version"), ltr("$version ($code)"))
+        AboutRow("🔄", Lang.t("آخر فحص للتحديث", "Last update check"), ltr(stateText),
+            valueColor = if (result is UpdateLogic.Result.Failed) Color(0xFFFF5C5C) else Accent2)
+
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
+            .background(Surface1, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("⬇", style = MaterialTheme.typography.titleSmall, color = Accent, modifier = Modifier.padding(end = 10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(Lang.t("حدّث تلقائى من GitHub", "Automatic check from GitHub"),
+                    style = MaterialTheme.typography.bodyMedium, color = OnDark)
+                Text(Lang.t("فحص بس — مفيش تنزيل ولا تثبيت من غير قرارك",
+                    "Check only — nothing downloads or installs without you"),
+                    style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
             Switch(checked = auto, onCheckedChange = {
                 auto = it
                 UpdateCheck.setAutoOnOpen(ctx, it)
             }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent,
                 uncheckedTrackColor = Surface2, uncheckedThumbColor = Muted))
         }
-        Btn(if (checking) Lang.t("بيفحص…", "Checking…") else Lang.t("دور على تحديث", "Check for update"),
-            Modifier.fillMaxWidth(), primary = true) {
+
+        Btn(if (checking) Lang.t("بيفحص…", "Checking…") else Lang.t("دور على تحديث للتطبيق", "Check for update"),
+            Modifier.fillMaxWidth().padding(top = 6.dp), primary = true) {
             if (checking) return@Btn
             checking = true
             result = null
@@ -134,25 +185,30 @@ fun AboutScreen(onBack: () -> Unit) {
                     if (!openUrl(ctx, r.url)) linkFailed = true
                 }
             }
-            is UpdateLogic.Result.Current -> Text(
-                ltr("${Lang.t("إنت على آخر إصدار", "You are on the latest version")} ($version)"),
-                style = MaterialTheme.typography.bodyMedium, color = Accent2, modifier = Modifier.padding(top = 6.dp))
             is UpdateLogic.Result.Failed -> Text(
                 Lang.t("تعذّر الفحص (${r.reason}). ده مش معناه إنك على آخر إصدار.",
                     "Could not check (${r.reason}). That does not mean you are up to date."),
                 style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF5C5C), modifier = Modifier.padding(top = 6.dp))
-            null -> {}
+            else -> {}
         }
+
+        SectionTitle(Lang.t("التطبيق", "The app"))
+        AboutRow("⚙", Lang.t("محرك المعالجة", "Processing engine"), ltr("Media3 1.3.1"),
+            onClick = null)
+        AboutRow("🐙", Lang.t("الكود المصدري", "Source code"), "GitHub", onClick = {
+            if (!openUrl(ctx, SOURCE_URL)) linkFailed = true
+        })
+        AboutRow("⬇", Lang.t("صفحة الإصدارات", "Releases"), "GitHub", onClick = {
+            if (!openUrl(ctx, RELEASES_URL)) linkFailed = true
+        })
         if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح اللينك ده.", "No app on this device can open that link."))
 
-        SectionTitle(Lang.t("المصدر", "Source"))
-        LinkRow(Lang.t("كود المصدر على GitHub", "Source code on GitHub"), SOURCE_URL) { linkFailed = true }
-        LinkRow(Lang.t("صفحة الإصدارات", "Releases page"), RELEASES_URL) { linkFailed = true }
-        Hint(Lang.t("الصفحتين عامتين، بتفتحوا من المتصفح على أى جهاز.",
-            "Both pages are public and open in a browser on any device."))
-
-        SectionTitle(Lang.t("الجهاز", "Device"))
-        Text(ltr(AppInfo.androidVersion()), style = MaterialTheme.typography.labelSmall, color = Muted)
+        SectionTitle(Lang.t("وصف التطبيق", "About this app"))
+        Text(Lang.t("مونتاج محرر فيديو بيشتغل على الجهاز: تايم لاين ومقاطع وصوت ونصوص وتصدير، وفيه استوديو بيحوّل سيناريو مكتوب لفيديو. مجانى، من غير إعلانات، ومعمول للاستخدام الشخصى.",
+            "Montage is a video editor that runs on the device: timeline, clips, audio, text and export, plus a studio that turns a written script into a video. Free, no ads, made for personal use."),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
+        Text(ltr(AppInfo.androidVersion()), style = MaterialTheme.typography.labelSmall, color = Muted,
+            modifier = Modifier.padding(top = 6.dp))
     }
 }
 
