@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                     onDone = { editorStartTab = 0; route = Route.Editor })
                                 Route.Script -> ScriptScreen(vm,
                                     onBack = { route = Route.Home },
-                                    onDone = { route = Route.Editor })
+                                    onDone = { editorStartTab = 0; route = Route.Editor })
                                 Route.AudioStudio -> AudioStudioScreen(
                                     vm,
                                     onBack = { route = Route.Home },
