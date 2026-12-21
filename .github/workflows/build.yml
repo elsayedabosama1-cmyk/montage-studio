@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'اكتب yes عشان تنشر نسخة إنتاجية. أي حاجة تانية = بناء واختبار بس.'
+        description: 'اكتب yes للنشر الإنتاجي من master فقط. غير ذلك = بناء واختبار.'
         required: false
         default: 'no'
         type: string
 
-# أقل صلاحية ممكنة: القراءة للكل، والكتابة على الـjobs اللي بتدفع بس.
+# أقل صلاحية ممكنة: القراءة للكل، والكتابة على job النشر بس.
 permissions:
   contents: read
 
@@ -20,319 +20,105 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # البناء والاختبار: بيشتغل آليًا على كل دفع، ومش بينشر أي حاجة.
+  # كل الفروع: اختبارات وبناء Debug فقط. لا أسرار توقيع ولا صلاحيات كتابة.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Unit tests and test APK
+      - name: Unit tests and debug APK
         run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 
-      # التوقيع والتحقق منه بقوا في الـjobs اللي بتوقّع فعلاً (artifact / publish / handoff)،
-      # ودي الوحيدة اللي عندها access على أسرار environment release-signing.
-  # النشر الإنتاجي: job منفصل، مستحيل يشتغل لوحده.
-  # لازم: تشغيل يدوي (workflow_dispatch) + فرع master + كتابة yes في خانة publish.
+  # توقيع ونشر الإنتاج: تشغيل يدوي من master + كتابة yes + environment محمي.
+  # أسرار التوقيع لا تصل إلى build job ولا إلى أي فرع fix/**.
   publish:
+    environment: release-signing
     permissions:
       contents: write
-    # أسرار التوقيع بقت في environment محمي، مش على مستوى المستودع.
-    environment: release-signing
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    env:
+      # بصمة شهادة مفتاح الإنتاج. أي توقيع بغيرها يفشل البناء قبل النشر.
+      EXPECTED_CERT_SHA256: '71:7B:CD:CE:DA:84:82:2C:33:B5:92:7F:6D:FB:09:E3:5A:EE:9E:B3:BD:9B:D4:7F:0D:C3:62:E5:81:C9:20:80'
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore the release keystore from secrets
+      - name: Restore production keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
+            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in the release-signing environment."
             exit 1
           fi
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
           echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
 
-      - name: Unit tests and test APK
-        run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
-
-      - name: Build the signed release APK
+      - name: Build signed release APK
         env:
           MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
           MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
           MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
         run: bash ./gradlew :app:assembleRelease --no-daemon
 
-      - name: The release APK must be signed with the production key
+      - name: Verify the APK is signed with the production key
         run: |
+          APK=app/build/outputs/apk/release/app-release.apk
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/certs.txt"
-          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "::error::APK is debug-signed"; exit 1; fi
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::APK is debug-signed"
+            exit 1
+          fi
+          if ! grep -qF "$EXPECTED_CERT_SHA256" "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::APK certificate does not match the production signing key"
+            exit 1
+          fi
 
-      - name: Publish the signed release APK
+      - name: Publish production APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          # Prevent dispatching the stale master branch from publishing an older app build.
+          if [ -z "$VC" ] || [ "$VC" -lt 43 ]; then
+            echo "::error::Refusing to publish versionCode below 43; update master to the reviewed release source first."
+            exit 1
+          fi
           OUT="montage-studio-${VN}-${VC}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT"
-          echo "Release APK: $OUT ($(stat -c%s "$OUT") bytes)"
+          {
+            echo "### Signed release APK"
+            echo "- File: $OUT"
+            echo "- Size: $(stat -c%s "$OUT") bytes"
+            echo "- APK SHA-256: $(sha256sum "$OUT" | cut -d' ' -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
           if ! gh release view montage-apk >/dev/null 2>&1; then
             gh release create montage-apk --title "Montage Studio (APK)" --notes "نزّل $OUT وثبّته على الموبايل." --prerelease
           fi
-          gh release view montage-apk --json assets --jq '.assets[].name' | while read -r a; do
-            if [ -n "$a" ]; then gh release delete-asset montage-apk "$a" --yes; fi
-          done
+          # Upload and verify the new asset before removing older assets.
           gh release upload montage-apk "$OUT"
-
-      - name: Publish latest test APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk montage-studio-debug.apk
-          if gh release view ci-debug-latest >/dev/null 2>&1; then
-            gh release upload ci-debug-latest montage-studio-debug.apk --clobber
-          else
-            gh release create ci-debug-latest montage-studio-debug.apk \
-              --title "Montage Studio CI Debug APK" \
-              --notes "Latest automated debug build. Package: studio.montage.app.debug. This is a test build, not the signed production APK." \
-              --prerelease
-          fi
-
-  # بناء فرع للتجربة اليدوية: تشغيل يدوي + yes، ومن غير master.
-  handoff:
-    permissions:
-      contents: write
-    # أسرار التوقيع بقت في environment محمي، مش على مستوى المستودع.
-    environment: release-signing
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && inputs.publish == 'yes'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Restore the release keystore from secrets
-        env:
-          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
-          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
-
-      - name: Build the signed release APK
-        env:
-          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
-          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
-          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
-        run: bash ./gradlew :app:assembleRelease --no-daemon
-
-      - name: Publish this branch build for hand-off
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
-          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
-          OUT="montage-branch-${VN}-${VC}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$OUT"
-          echo "Branch build: $OUT ($(stat -c%s "$OUT") bytes)"
-          if gh release view ci-branch-signed >/dev/null 2>&1; then
-            gh release view ci-branch-signed --json assets --jq '.assets[].name' | while read -r a; do
-              if [ -n "$a" ]; then gh release delete-asset ci-branch-signed "$a" --yes; fi
-            done
-          else
-            gh release create ci-branch-signed \
-              --title "Signed branch build (hand-off)" \
-              --notes "Signed release APK built from a branch for the owner to install and test. Not a store release." \
-              --prerelease
-          fi
-          gh release upload ci-branch-signed "$OUT"
-
-  # بناء فرع إصلاح: بيشتغل آليًا على أي فرع fix/**، وبينسخ الـAPK الموقّع
-  # على فرع ci/signed جوه نفس المستودع (مش release، ومفيش أي نشر).
-  # ولو الفروع مش راضية تستقبل، بيرفع الملف على ci/logs كخطة بديلة.
-  artifact:
-    permissions:
-      contents: write
-    # أسرار التوقيع بقت في environment محمي، مش على مستوى المستودع.
-    environment: release-signing
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - name: Start the log
-        run: |
-          mkdir -p "$RUNNER_TEMP"
-          {
-            echo "== start $(date -u +%FT%TZ)"
-            echo "ref=${GITHUB_REF_NAME} sha=${GITHUB_SHA} event=${GITHUB_EVENT_NAME}"
-            echo "runner image: ${ImageOS:-?} ${ImageVersion:-?}"
-            echo "sdk root: ${ANDROID_SDK_ROOT:-${ANDROID_HOME:-unset}}"
-            echo "wrapper jar sha256: $(sha256sum gradle/wrapper/gradle-wrapper.jar 2>/dev/null || echo none)"
-            echo "distributionUrl: $(grep distributionUrl gradle/wrapper/gradle-wrapper.properties 2>/dev/null || echo none)"
-            echo "gradle.properties: $(grep jvmargs gradle.properties 2>/dev/null)"
-          } > "$RUNNER_TEMP/build.log"
-
-      - id: co
-        uses: actions/checkout@v5
-      - id: jdk
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - id: gr
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Restore the release keystore from secrets
-        env:
-          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
-        run: |
-          LOG="$RUNNER_TEMP/build.log"
-          echo "== keystore secret present: ${KEYSTORE_BASE64:+yes}" | tee -a "$LOG"
-          if [ -z "$KEYSTORE_BASE64" ]; then echo "FATAL: MONTAGE_KEYSTORE_BASE64 is empty" | tee -a "$LOG"; exit 1; fi
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
-          ls -l "$RUNNER_TEMP/montage-release.jks" | tee -a "$LOG"
-          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
-
-      - id: build
-        name: Tests and signed release APK
-        env:
-          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
-          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
-          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
-        run: |
-          LOG="$RUNNER_TEMP/build.log"
-          {
-            echo "== keystore path set: ${MONTAGE_KEYSTORE_PATH:+yes}"
-            echo "== keystore password present: ${MONTAGE_KEYSTORE_PASSWORD:+yes}"
-            echo "== key alias: ${MONTAGE_KEY_ALIAS:-MISSING}"
-            echo "== key password present: ${MONTAGE_KEY_PASSWORD:+yes}"
-            echo "== java: $(java -version 2>&1 | head -1)"
-            echo "== sdk: ${ANDROID_SDK_ROOT:-${ANDROID_HOME:-unset}}"
-            ls "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/nonexistent}}/build-tools" 2>&1 | head -8
-          } | tee -a "$LOG"
-          set -o pipefail
-          bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
-
-      - id: copy
-        name: Copy the signed APK to the artifact branch
-        if: steps.build.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          LOG="$RUNNER_TEMP/build.log"
-          exec > >(tee -a "$LOG") 2>&1
-          set -uo pipefail
-          trap 'echo "FAILED at line $LINENO"' ERR
-          set -e
-          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
-          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
-          echo "== version $VN ($VC)"
-          OUT="montage-studio-${VN}-${VC}.apk"
-          STAGE="$RUNNER_TEMP/stage"
-          rm -rf "$STAGE"; mkdir -p "$STAGE"
-          ls -l app/build/outputs/apk/release/ || true
-          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -1)
-          if [ -z "$APK" ]; then echo "FATAL: no release APK was produced"; exit 1; fi
-          echo "== apk: $APK"
-          cp "$APK" "$STAGE/$OUT"
-          {
-            echo "versionName=$VN"
-            echo "versionCode=$VC"
-            echo "size=$(stat -c%s "$STAGE/$OUT")"
-            echo "sha256=$(sha256sum "$STAGE/$OUT" | cut -d' ' -f1)"
-            echo "source_ref=${GITHUB_REF_NAME}"
-            echo "source_sha=${GITHUB_SHA}"
-          } > "$STAGE/build-info.txt"
-          cd "$STAGE"
-          git init -q -b main
-          git config user.name "montage-ci"
-          git config user.email "montage-ci@users.noreply.github.com"
-          git add -A
-          git commit -qm "signed ${VN} (${VC}) from ${GITHUB_REF_NAME}"
-          HDR="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          REMOTE="https://github.com/${GITHUB_REPOSITORY}.git"
-          SAFE=${GITHUB_REF_NAME//\//-}
-          DEST="refs/heads/ci/signed-$SAFE"
-          if git -c http.extraheader="$HDR" push "$REMOTE" "HEAD:$DEST"; then
-            echo "== copied $OUT to $DEST (normal push)"
-          elif git -c http.extraheader="$HDR" push --force "$REMOTE" "HEAD:$DEST"; then
-            echo "== copied $OUT to $DEST (had to overwrite the branch)"
-          else
-            echo "== push to $DEST FAILED, falling back to ci/logs"
-            git -c http.extraheader="$HDR" push "$REMOTE" "HEAD:refs/heads/ci/logs" || git -c http.extraheader="$HDR" push --force "$REMOTE" "HEAD:refs/heads/ci/logs"
-            echo "== copied $OUT to ci/logs (fallback)"
-          fi
-
-      - id: verify
-        name: The release APK must be signed with the production key
-        if: steps.build.outcome == 'success'
-        run: |
-          LOG="$RUNNER_TEMP/build.log"
-          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -1)
-          echo "== verifying $APK" >> "$LOG"
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          ok=0
-          for c in $(ls "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V -r); do
-            echo "== trying $c" >> "$LOG"
-            if "$c" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt" 2>>"$LOG"; then ok=1; echo "== apksigner ok: $c" >> "$LOG"; break; fi
+          gh release view montage-apk --json assets --jq '.assets[].name' | while read -r a; do
+            if [ -n "$a" ] && [ "$a" != "$OUT" ]; then
+              gh release delete-asset montage-apk "$a" --yes
+            fi
           done
-          if [ "$ok" -ne 1 ]; then echo "FATAL: no apksigner worked" >> "$LOG"; exit 1; fi
-          cat "$RUNNER_TEMP/certs.txt" >> "$LOG"
-          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "FATAL: APK is debug-signed" >> "$LOG"; exit 1; fi
-
-      - name: Record the log and the status of every step
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -uo pipefail
-          LOG="$RUNNER_TEMP/build.log"
-          {
-            echo ""
-            echo "== job status: ${{ job.status }}"
-            echo "== checkout: ${{ steps.co.outcome }}"
-            echo "== setup-java: ${{ steps.jdk.outcome }}"
-            echo "== setup-gradle: ${{ steps.gr.outcome }}"
-            echo "== build: ${{ steps.build.outcome }}"
-            echo "== copy-to-branch: ${{ steps.copy.outcome }}"
-            echo "== verify-signature: ${{ steps.verify.outcome }}"
-          } | tee -a "$LOG"
-          STAGE="$RUNNER_TEMP/logstage"; mkdir -p "$STAGE"
-          cp "$LOG" "$STAGE/build.log" 2>/dev/null || echo "no log captured" > "$STAGE/build.log"
-          echo "ref=${GITHUB_REF_NAME} sha=${GITHUB_SHA} status=${{ job.status }}" > "$STAGE/who.txt"
-          cd "$STAGE"
-          git init -q -b main
-          git config user.name "montage-ci"
-          git config user.email "montage-ci@users.noreply.github.com"
-          git add -A
-          git commit -qm "log for ${GITHUB_REF_NAME} ${GITHUB_SHA} (${{ job.status }})"
-          HDR="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$HDR" push --force "https://github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci/logs
