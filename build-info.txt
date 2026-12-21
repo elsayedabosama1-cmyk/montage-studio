@@ -1,0 +1,6 @@
+versionName=0.22.2
+versionCode=24
+size=4522069
+sha256=fedf8715e30fe0bceb7c73320b87247d09a556e07615f797589770637c19fc71
+source_ref=fix/navigation-projects-and-editor-insets
+source_sha=3b524198b4fc57b652cb2407461da17feb7f247f
