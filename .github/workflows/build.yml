@@ -256,6 +256,7 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
           ls -l "$RUNNER_TEMP/montage-release.jks" | tee -a "$LOG"
+          export MONTAGE_KEYSTORE_PATH="$RUNNER_TEMP/montage-release.jks"
           echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
           set -o pipefail
           bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
@@ -277,7 +278,11 @@ jobs:
           OUT="montage-studio-${VN}-${VC}.apk"
           STAGE="$RUNNER_TEMP/stage"
           rm -rf "$STAGE"; mkdir -p "$STAGE"
-          cp app/build/outputs/apk/release/app-release.apk "$STAGE/$OUT"
+          ls -l app/build/outputs/apk/release/ || true
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -1)
+          if [ -z "$APK" ]; then echo "FATAL: no release APK was produced"; exit 1; fi
+          echo "== apk: $APK"
+          cp "$APK" "$STAGE/$OUT"
           {
             echo "versionName=$VN"
             echo "versionCode=$VC"
@@ -307,7 +312,8 @@ jobs:
         if: steps.build.outcome == 'success'
         run: |
           LOG="$RUNNER_TEMP/build.log"
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -1)
+          echo "== verifying $APK" >> "$LOG"
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           ok=0
           for c in $(ls "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V -r); do
