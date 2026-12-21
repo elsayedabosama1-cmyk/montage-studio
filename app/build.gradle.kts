@@ -2,11 +2,18 @@ import java.util.Properties
 
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
-// Signing details live in keystore.properties at the repo root (gitignored, never committed).
+// Signing details live outside the repository: CI supplies them through environment
+// variables (GitHub Actions secrets), a local build may use keystore.properties (gitignored).
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
 }
+val envStorePath = System.getenv("MONTAGE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val envStorePassword = System.getenv("MONTAGE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val envKeyAlias = System.getenv("MONTAGE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val envKeyPassword = System.getenv("MONTAGE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasEnvSigning = envStorePath != null && file(envStorePath).exists() &&
+    envStorePassword != null && envKeyAlias != null && envKeyPassword != null
 
 android {
     namespace = "studio.montage.app"
@@ -25,7 +32,14 @@ android {
         getByName("debug") {
             storeFile = file("test-signing.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
         }
-        if (keystoreProps.getProperty("storeFile") != null) {
+        if (hasEnvSigning) {
+            create("release") {
+                storeFile = file(envStorePath!!)
+                storePassword = envStorePassword
+                keyAlias = envKeyAlias
+                keyPassword = envKeyPassword
+            }
+        } else if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
                 storePassword = keystoreProps.getProperty("storePassword")
