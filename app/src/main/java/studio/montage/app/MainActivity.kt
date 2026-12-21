@@ -32,6 +32,7 @@ import studio.montage.app.ui.*
 sealed interface Route {
     data object Home : Route
     data object Editor : Route
+    data object Projects : Route
     data object FastEdit : Route
     data object Script : Route
     data object AudioStudio : Route
@@ -89,7 +90,7 @@ class MainActivity : ComponentActivity() {
                         if (route == Route.Editor) { vm.saveNow(); vm.refreshProjects() }
                         route = Route.Home
                     }
-                    val primaryRoutes = listOf(Route.Home, Route.Editor, Route.Script, Route.AudioStudio, Route.FastEdit, Route.Settings)
+                    val primaryRoutes = listOf(Route.Home, Route.Editor, Route.Script, Route.AudioStudio, Route.FastEdit)
                     Scaffold(
                         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
                         bottomBar = {
@@ -138,7 +139,11 @@ class MainActivity : ComponentActivity() {
                                     onAudioStudio = { route = Route.AudioStudio },
                                     onBrand = { route = Route.Brand },
                                     onSettings = { route = Route.Settings },
-                                    onDiagnostics = { route = Route.Diagnostics })
+                                    onDiagnostics = { route = Route.Diagnostics },
+                                    onOpenProjects = { route = Route.Projects })
+                                Route.Projects -> ProjectsScreen(vm,
+                                    onBack = { route = Route.Home },
+                                    onOpenProject = { project -> vm.load(project); editorStartTab = 0; route = Route.Editor })
                                 Route.Editor -> EditorScreen(vm,
                                     initialTab = editorStartTab,
                                     onBack = { vm.saveNow(); vm.refreshProjects(); route = Route.Home },
