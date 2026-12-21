@@ -97,8 +97,8 @@ fun HomeScreen(
         }
         item {
             Column {
-                Text(Lang.t("مساحات العمل", "WORKSPACES"), style = MaterialTheme.typography.titleMedium, color = OnDark)
-                Text(Lang.t("كل أدواتك في مكان واحد", "Your creative tools, connected"), style = MaterialTheme.typography.labelSmall, color = Muted)
+                Text(Lang.t("مساحات العمل", "WORKSPACES"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(Lang.t("كل أدواتك في مكان واحد", "Your creative tools, connected"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -116,11 +116,11 @@ fun HomeScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(Lang.t("مشاريعي", "MY PROJECTS"), style = MaterialTheme.typography.titleMedium, color = OnDark)
+                    Text(Lang.t("مشاريعي", "MY PROJECTS"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(Lang.t("${vm.projects.size} مشروع محفوظ", "${vm.projects.size} saved projects"),
-                        style = MaterialTheme.typography.labelSmall, color = Muted)
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(Lang.t("عرض الكل", "VIEW ALL"), color = Accent, style = MaterialTheme.typography.labelSmall,
+                Text(Lang.t("عرض الكل", "VIEW ALL"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.clickable { onOpenEditor() }.padding(8.dp))
             }
         }
@@ -128,10 +128,10 @@ fun HomeScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("▧", color = Accent, style = MaterialTheme.typography.headlineLarge)
-                        Text(Lang.t("لسه مفيش مشاريع", "No projects yet"), color = OnDark, style = MaterialTheme.typography.titleMedium)
+                        Text("▧", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)
+                        Text(Lang.t("لسه مفيش مشاريع", "No projects yet"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
                         Text(Lang.t("ابدأ أول مشروع وسيظهر هنا تلقائيًا.", "Create your first project and it will appear here."),
-                            color = Muted, style = MaterialTheme.typography.bodySmall)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
                         Btn(Lang.t("ابدأ الآن", "Create your first project"), primary = true) { askName = true }
                     }
@@ -167,13 +167,13 @@ fun HomeScreen(
 @Composable
 private fun WorkspaceCard(glyph: String, title: String, subtitle: String, tint: Color, modifier: Modifier, onClick: () -> Unit) {
     Card(modifier = modifier.clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Surface1)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(38.dp).background(tint.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                 Text(glyph, color = tint, style = MaterialTheme.typography.titleLarge)
             }
-            Text(title, color = OnDark, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
             Text(Lang.t("فتح المساحة ←", "OPEN SPACE →"), color = tint, style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -182,18 +182,18 @@ private fun WorkspaceCard(glyph: String, title: String, subtitle: String, tint: 
 @Composable
 private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable { vm.load(project); onOpen() }, shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Surface1)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    Text("▶", color = Accent, style = MaterialTheme.typography.titleMedium)
+                    Text("▶", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text(project.name, color = OnDark, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(project.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(ltr("${project.aspect.label} · ${project.main.clips.size} ${Lang.t("مقطع", "clips")} · ${project.mainDurationMs / 1000}s"),
-                        color = Muted, style = MaterialTheme.typography.labelSmall)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                 }
-                Text(Lang.t("فتح", "OPEN"), color = Accent, style = MaterialTheme.typography.labelSmall)
+                Text(Lang.t("فتح", "OPEN"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(Lang.t("نسخ", "Duplicate"), Modifier.weight(1f)) { vm.duplicateProject(project.id) }
@@ -206,10 +206,10 @@ private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Uni
 @Composable
 private fun UtilityCard(glyph: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     Card(modifier.clickable(onClick = onClick), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Surface1)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(glyph, color = Accent, style = MaterialTheme.typography.titleLarge)
-            Text(label, color = OnDark, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 9.dp))
+            Text(glyph, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+            Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 9.dp))
         }
     }
 }
