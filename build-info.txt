@@ -1,0 +1,6 @@
+versionName=0.24.6
+versionCode=43
+size=4557245
+sha256=768fc60a66ec3b465517266abc042fd14bd010ccf89d4fce45e482d62c27df8b
+source_ref=fix/0.24.1
+source_sha=5fae66145eb64864fe0c38738b19f62bd64b5e75
