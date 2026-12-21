@@ -27,12 +27,12 @@ import studio.montage.app.data.Settings
 fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () -> Unit,
                    onDiagnostics: () -> Unit, onOpen: (Route) -> Unit = {}) {
     val ctx = LocalContext.current
-    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())
         .padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(Lang.t("الإعدادات", "Settings"), style = MaterialTheme.typography.headlineMedium, color = OnDark)
-                Text(Lang.t("اضبط مساحة العمل حسب طريقتك", "Make the studio work your way"), style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(Lang.t("الإعدادات", "Settings"), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(Lang.t("اضبط مساحة العمل حسب طريقتك", "Make the studio work your way"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Btn(Lang.t("رجوع", "Back")) { onBack() }
         }
@@ -88,7 +88,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () 
 
 @Composable
 private fun SettingsCard(title: String, subtitle: String, content: @Composable () -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Surface1)) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, color = OnDark, style = MaterialTheme.typography.titleSmall)
