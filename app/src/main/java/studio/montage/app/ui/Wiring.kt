@@ -57,6 +57,10 @@ object Wiring {
             Control("الرئيسية", "نسخ / حذف مشروع", "Copy / delete project", Status.WIRED),
             Control("الرئيسية", "الهوية البصرية", "Brand kit", Status.WIRED),
             Control("الرئيسية", "فحص الأزرار", "Control check", Status.WIRED, "شاشة بتقول كل زرار بيعمل إيه", "Shows what every button does"),
+            Control("التنقل", "الرئيسية / المحرر / استوديو AI / الصوت / السريع", "Home / Editor / AI / Audio / Quick", Status.WIRED),
+            Control("استوديو الصوت", "استيراد ملفات صوتية", "Import audio files", Status.WIRED),
+            Control("استوديو الصوت", "فتح استوديو AI للتعليق الصوتي", "Open AI Studio for narration", Status.WIRED),
+            Control("استوديو الصوت", "فتح المحرر للتحكم في المسارات", "Open editor track controls", Status.WIRED),
 
             // ---- editor chrome
             Control("المحرر", "رجوع", "Back", Status.WIRED),
@@ -131,8 +135,10 @@ object Wiring {
 
             // ---- settings
             Control("إعدادات", "اللغة", "Language", Status.WIRED),
-            Control("إعدادات", "المظهر", "Theme", Status.WIRED),
+            Control("إعدادات", "المظهر: تلقائي / داكن / فاتح", "Theme: System / Dark / Light", Status.WIRED),
             Control("إعدادات", "الدقة الافتراضية", "Default resolution", Status.WIRED),
+            Control("إعدادات", "الترميز الافتراضي", "Default codec", Status.WIRED),
+            Control("إعدادات", "الخصوصية ومزودو الذكاء الاصطناعي", "Privacy and AI providers", Status.WIRED),
             Control("إعدادات", "فحص الأزرار", "Control check", Status.WIRED)
         )
     }
