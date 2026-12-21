@@ -86,6 +86,30 @@ jobs:
           done
           gh release upload montage-apk "$OUT"
 
+      # Hand-off build: a signed release APK built from a branch, so the owner can install and test
+      # it without waiting for a master release. Manual dispatch only, and never from master.
+      - name: Publish this branch build for hand-off
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
+          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          OUT="montage-branch-${VN}-${VC}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          echo "Branch build: $OUT ($(stat -c%s "$OUT") bytes)"
+          if gh release view ci-branch-signed >/dev/null 2>&1; then
+            gh release view ci-branch-signed --json assets --jq '.assets[].name' | while read -r a; do
+              if [ -n "$a" ]; then gh release delete-asset ci-branch-signed "$a" --yes; fi
+            done
+          else
+            gh release create ci-branch-signed \
+              --title "Signed branch build (hand-off)" \
+              --notes "Signed release APK built from a branch for the owner to install and test. Not a store release." \
+              --prerelease
+          fi
+          gh release upload ci-branch-signed "$OUT"
+
       # The account's Actions artifact storage quota is exhausted.
       # Keep one replaceable debug APK in a separate private-repository prerelease.
       - name: Publish latest test APK
