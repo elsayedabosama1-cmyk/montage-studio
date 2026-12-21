@@ -1,0 +1,155 @@
+== start 2026-12-21T23:11:20Z
+ref=fix/0.24.7-hardening sha=533064f7a208ab7d8452675946aa45be83bb09c4 event=push
+runner image: ubuntu26 20261214.36.1
+sdk root: /usr/local/lib/android/sdk
+wrapper jar sha256: none
+distributionUrl: none
+gradle.properties: 
+== keystore secret present: yes
+-rw------- 1 runner runner 2250 Dec 21 23:11 /home/runner/work/_temp/montage-release.jks
+== keystore path set: yes
+== keystore password present: yes
+== key alias: montage-release
+== key password present: yes
+== java: openjdk version "17.0.21.1" 2026-11-17
+== sdk: /usr/local/lib/android/sdk
+34.0.0
+35.0.0
+35.0.1
+36.0.0
+36.1.0
+37.0.0
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:buildKotlinToolingMetadata
+> Task :app:processDebugResources
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:processReleaseResources
+> Task :app:compileDebugKotlin
+> Task :app:compileReleaseKotlin
+w: Class androidx.media3.common.util.UnstableApi is not an opt-in requirement marker
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/model/StickerGeometry.kt:13:43 Parameter 'frameH' is never used
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/script/EdgeVoice.kt:82:36 Unnecessary safe call on a non-null receiver of type WebSocket?
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/AboutScreens.kt:131:31 Variable 'r' is never used
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/ExportScreen.kt:60:51 Elvis operator (?:) always returns the left operand of non-nullable type Quality
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/ExportScreen.kt:78:35 Unnecessary safe call on a non-null receiver of type Quality
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/ScriptScreen.kt:137:43 Unnecessary non-null assertion (!!) on a non-null receiver of type Long
+
+> Task :app:compileDebugKotlin
+w: Class androidx.media3.common.util.UnstableApi is not an opt-in requirement marker
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/model/StickerGeometry.kt:13:43 Parameter 'frameH' is never used
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/script/EdgeVoice.kt:82:36 Unnecessary safe call on a non-null receiver of type WebSocket?
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/AboutScreens.kt:131:31 Variable 'r' is never used
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/ExportScreen.kt:60:51 Elvis operator (?:) always returns the left operand of non-nullable type Quality
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/ExportScreen.kt:78:35 Unnecessary safe call on a non-null receiver of type Quality
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/main/java/studio/montage/app/ui/ScriptScreen.kt:137:43 Unnecessary non-null assertion (!!) on a non-null receiver of type Long
+
+> Task :app:javaPreCompileRelease
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:mergeReleaseArtProfile
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:processDebugJavaRes
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:mergeReleaseStartupProfile
+
+> Task :app:compileDebugUnitTestKotlin
+w: Class androidx.media3.common.util.UnstableApi is not an opt-in requirement marker
+w: file:///home/runner/work/montage-studio/montage-studio/app/src/test/java/studio/montage/app/WiringTest.kt:61:32 Check for instance is always 'true'
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:processApplicationManifestReleaseForBundle
+> Task :app:bundleReleaseResources
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:minifyReleaseWithR8
+> Task :app:compileReleaseArtProfile
+> Task :app:shrinkReleaseRes
+> Task :app:optimizeReleaseResources
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797894702285.json
+
+BUILD SUCCESSFUL in 3m 21s
+65 actionable tasks: 65 executed
+== version 0.24.6 (43)
+total 4460
+-rw-r--r-- 1 runner runner 4558485 Dec 21 23:14 app-release.apk
+drwxr-xr-x 4 runner runner    4096 Dec 21 23:14 baselineProfiles
+-rw-r--r-- 1 runner runner     710 Dec 21 23:14 output-metadata.json
+== apk: app/build/outputs/apk/release/app-release.apk
+remote: 
+remote: Create a pull request for 'ci/signed-fix-0.24.7-hardening' on GitHub by visiting:        
+remote:      https://github.com/elsayedabosama1-cmyk/montage-studio/pull/new/ci/signed-fix-0.24.7-hardening        
+remote: 
+To https://github.com/elsayedabosama1-cmyk/montage-studio.git
+ * [new branch]      HEAD -> ci/signed-fix-0.24.7-hardening
+== copied montage-studio-0.24.6-43.apk to refs/heads/ci/signed-fix-0.24.7-hardening (normal push)
+== verifying app/build/outputs/apk/release/app-release.apk
+== trying /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner
+== apksigner ok: /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner
+V3.0 Signer: certificate DN: CN=Montage Studio, OU=Android Release, O=MONTAGE STUDIO, L=Cairo, C=EG
+V3.0 Signer: certificate SHA-256 digest: 717bcdceda84822c33b5927f6dfb09e35aee9eb3bd9bd47f0dc362e581c92080
+V3.0 Signer: certificate SHA-1 digest: e3449160438114ef4311cc157586cd04f8b418e1
+V3.0 Signer: certificate MD5 digest: b684887f354bc33fb03d502b1dee97fc
+
+== job status: success
+== checkout: success
+== setup-java: success
+== setup-gradle: success
+== build: success
+== copy-to-branch: success
+== verify-signature: success
