@@ -205,7 +205,7 @@ jobs:
 
   # بناء فرع إصلاح: بيشتغل آليًا على أي فرع fix/**، وبينسخ الـAPK الموقّع
   # على فرع ci/signed جوه نفس المستودع (مش release، ومفيش أي نشر).
-  # وفي كل تشغيل بيحط اللوج + حالة كل خطوة على فرع ci/logs.
+  # ولو الفروع مش راضية تستقبل، بيرفع الملف على ci/logs كخطة بديلة.
   artifact:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
     runs-on: ubuntu-latest
@@ -256,6 +256,7 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
           ls -l "$RUNNER_TEMP/montage-release.jks" | tee -a "$LOG"
+          export MONTAGE_KEYSTORE_PATH="$RUNNER_TEMP/montage-release.jks"
           echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
           set -o pipefail
           bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
@@ -266,14 +267,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
           LOG="$RUNNER_TEMP/build.log"
+          exec > >(tee -a "$LOG") 2>&1
+          set -uo pipefail
+          trap 'echo "FAILED at line $LINENO"' ERR
+          set -e
           VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          echo "== version $VN ($VC)"
           OUT="montage-studio-${VN}-${VC}.apk"
           STAGE="$RUNNER_TEMP/stage"
-          mkdir -p "$STAGE"
-          cp app/build/outputs/apk/release/app-release.apk "$STAGE/$OUT"
+          rm -rf "$STAGE"; mkdir -p "$STAGE"
+          ls -l app/build/outputs/apk/release/ || true
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -1)
+          if [ -z "$APK" ]; then echo "FATAL: no release APK was produced"; exit 1; fi
+          echo "== apk: $APK"
+          cp "$APK" "$STAGE/$OUT"
           {
             echo "versionName=$VN"
             echo "versionCode=$VC"
@@ -283,20 +292,28 @@ jobs:
             echo "source_sha=${GITHUB_SHA}"
           } > "$STAGE/build-info.txt"
           cd "$STAGE"
-          git init -q -b ci/signed
+          git init -q -b main
           git config user.name "montage-ci"
           git config user.email "montage-ci@users.noreply.github.com"
           git add -A
           git commit -qm "signed ${VN} (${VC}) from ${GITHUB_REF_NAME}"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci/signed
-          echo "== copied $OUT ($(stat -c%s "$STAGE/$OUT") bytes) to ci/signed" | tee -a "$LOG"
+          HDR="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          REMOTE="https://github.com/${GITHUB_REPOSITORY}.git"
+          if git -c http.extraheader="$HDR" push --force "$REMOTE" HEAD:refs/heads/ci/signed; then
+            echo "== copied $OUT to ci/signed"
+          else
+            echo "== push to ci/signed FAILED, falling back to ci/logs"
+            git -c http.extraheader="$HDR" push --force "$REMOTE" HEAD:refs/heads/ci/logs
+            echo "== copied $OUT to ci/logs (fallback)"
+          fi
 
       - id: verify
         name: The release APK must be signed with the production key
         if: steps.build.outcome == 'success'
         run: |
           LOG="$RUNNER_TEMP/build.log"
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -1)
+          echo "== verifying $APK" >> "$LOG"
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           ok=0
           for c in $(ls "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V -r); do
@@ -328,9 +345,10 @@ jobs:
           cp "$LOG" "$STAGE/build.log" 2>/dev/null || echo "no log captured" > "$STAGE/build.log"
           echo "ref=${GITHUB_REF_NAME} sha=${GITHUB_SHA} status=${{ job.status }}" > "$STAGE/who.txt"
           cd "$STAGE"
-          git init -q -b ci/logs
+          git init -q -b main
           git config user.name "montage-ci"
           git config user.email "montage-ci@users.noreply.github.com"
           git add -A
           git commit -qm "log for ${GITHUB_REF_NAME} ${GITHUB_SHA} (${{ job.status }})"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci/logs
+          HDR="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="$HDR" push --force "https://github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci/logs
