@@ -45,6 +45,10 @@ import androidx.work.workDataOf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import studio.montage.app.data.ConsentStore
+import studio.montage.app.data.FeatureStore
+import studio.montage.app.data.Provider
+import studio.montage.app.data.Providers
 import studio.montage.app.data.ProjectStore
 import studio.montage.app.model.Aspect
 import studio.montage.app.script.*
@@ -61,8 +65,8 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var aspect by remember { mutableStateOf(Aspect.R9x16) }
-    var aiImages by remember { mutableStateOf(false) }
-    var aiVideo by remember { mutableStateOf(false) }
+    var aiImages by remember { mutableStateOf(FeatureStore(ctx).load().aiImages) }
+    var aiVideo by remember { mutableStateOf(FeatureStore(ctx).load().aiVideo) }
     var autoMusic by remember { mutableStateOf(true) }
     var captionsEnabled by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
@@ -86,6 +90,9 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     var activeWorkId by remember { mutableStateOf<UUID?>(null) }
+    val consent = remember { ConsentStore(ctx) }
+    val features = remember { FeatureStore(ctx).load() }
+    var pendingDisclosure by remember { mutableStateOf<List<Provider>>(emptyList()) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -186,6 +193,20 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         val running = withContext(Dispatchers.IO) { unfinishedProduction(ctx) }
         if (running != null && job == null) job = scope.launch { watch(running) }
+    }
+
+    /** Every provider this run would contact, so consent is asked for exactly what will be sent. */
+    fun neededProviders(): List<Provider> {
+        val ids = mutableListOf<String>()
+        if (voice == VoiceChoice.EDGE_SHAKIR || voice == VoiceChoice.EDGE_SALMA) ids += Providers.EDGE_VOICE
+        if (voice.azure) ids += Providers.AZURE_VOICE
+        if (aiImages) {
+            ids += Providers.CLOUDFLARE_IMAGES
+            ids += Providers.POLLINATIONS_IMAGES
+            ids += Providers.MYMEMORY_TRANSLATE
+        }
+        if (aiVideo) ids += Providers.REPLICATE_VIDEO
+        return ids.mapNotNull { Providers.byId(it) }
     }
 
     fun startProduction() {
@@ -347,7 +368,12 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                             status = Lang.t("اختصر السيناريو إلى 180 ثانية أو أقل قبل الإنتاج.", "Shorten the script to 180 seconds or less before production.")
                         } else if (aiVideo && (replicateToken.isBlank() || replicateModel.isBlank())) {
                             status = Lang.t("أدخل مفتاح Replicate واسم الموديل أولًا.", "Enter the Replicate token and model first.")
-                        } else confirmProduction = true
+                        } else {
+                            val needed = neededProviders()
+                            val missing = consent.missing(needed.map { it.id })
+                            if (missing.isEmpty()) confirmProduction = true
+                            else pendingDisclosure = needed.filter { it.id in missing }
+                        }
                     }
                 }
             }
@@ -372,7 +398,14 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
 
         SectionTitle(Lang.t("المرحلة الثانية: محركات الإنتاج", "Stage 2: production engines"))
         SectionTitle(Lang.t("التعليق الصوتي", "Narration voice"))
-        VoiceChoice.values().toList().chunked(2).forEach { row ->
+        val voiceOptions = VoiceChoice.values().filter {
+            when (it) {
+                VoiceChoice.EDGE_SHAKIR, VoiceChoice.EDGE_SALMA -> features.edgeVoice
+                VoiceChoice.AZURE_SHAKIR, VoiceChoice.AZURE_SALMA -> features.azureVoice
+                else -> true
+            }
+        }
+        voiceOptions.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { v ->
                     Btn(Lang.t(v.ar, v.en), Modifier.weight(1f), primary = voice == v) { if (!busy) voice = v }
@@ -444,8 +477,8 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             }
         }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.labelSmall, color = OnDark, modifier = Modifier.padding(top = 8.dp))
-        Text(Lang.t("خدمات Edge وAzure ترسل نص التعليق إلى Microsoft. الصوت المحلي يعمل دون اتصال إذا كانت بيانات العربية مثبتة على الجهاز.",
-            "Edge and Azure send narration text to Microsoft. The phone voice can work offline if Arabic voice data is installed."),
+        Text(Lang.t("الإفصاح: كل مزوّد بياخد حاجة محددة. Edge وAzure بياخدوا نص التعليق، Cloudflare وPollinations وMyMemory بياخدوا وصف الصورة، وReplicate بياخد الصورة ووصفها. مش هيتبعت أي حاجة قبل موافقتك هنا وفي الإعدادات › الإفصاح والموافقات.",
+            "Disclosure: each provider receives a specific thing. Edge and Azure receive the narration text; Cloudflare, Pollinations and MyMemory receive the image prompt; Replicate receives the image and its prompt. Nothing is sent before you agree here and in Settings > Disclosure and consent."),
             style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
     }
 
@@ -462,6 +495,35 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             },
             confirmButton = { TextButton(onClick = { startProduction() }) { Text(Lang.t("أوافق وابدأ", "Approve and start")) } },
             dismissButton = { TextButton(onClick = { confirmProduction = false }) { Text(Lang.t("إلغاء", "Cancel")) } }
+        )
+    }
+
+    if (pendingDisclosure.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { pendingDisclosure = emptyList() },
+            title = { Text(Lang.t("قبل ما نبعت لأي خدمة خارجية", "Before anything is sent to an outside service")) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text(Lang.t("الإنتاج ده محتاج يبعت البيانات دي. راجعها ووافق، والموافقة محفوظة على جهازك وتقدر تلغيها من الإعدادات.",
+                        "This production needs to send the following. Review it and agree; the agreement is stored on your phone and can be revoked in Settings."),
+                        style = MaterialTheme.typography.labelSmall, color = Muted)
+                    pendingDisclosure.forEach { p ->
+                        Text(Lang.t(p.nameAr, p.nameEn), color = Accent, style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 8.dp))
+                        Text(Lang.t(p.receivesAr, p.receivesEn), style = MaterialTheme.typography.labelSmall, color = OnDark)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    consent.grantAll(pendingDisclosure.map { it.id })
+                    pendingDisclosure = emptyList()
+                    confirmProduction = true
+                }) { Text(Lang.t("موافق وابدأ", "Agree and start")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDisclosure = emptyList() }) { Text(Lang.t("إلغاء", "Cancel")) }
+            }
         )
     }
 }

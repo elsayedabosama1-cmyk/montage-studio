@@ -23,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import studio.montage.app.data.FeatureStore
 import studio.montage.app.model.Project
 
 @Composable
@@ -55,7 +57,9 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onFastEdit: () -> 
                     Btn(Lang.t("مشروع جديد", "New project"), Modifier.weight(1f), primary = true) { askName = true }
                     Btn(Lang.t("مونتاج سريع", "Fast edit"), Modifier.weight(1f)) { onFastEdit() }
                 }
-                Btn(Lang.t("استوديو إنتاج الفيديو", "AI video studio"), Modifier.fillMaxWidth()) { onScript() }
+                if (FeatureStore(LocalContext.current).load().scriptStudio) {
+                    Btn(Lang.t("استوديو إنتاج الفيديو", "AI video studio"), Modifier.fillMaxWidth()) { onScript() }
+                }
                 Btn(Lang.t("فحص التصدير", "Export check"), Modifier.fillMaxWidth(), glyph = "✓") { onDiagnostics() }
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
+import studio.montage.app.data.FeatureStore
 import studio.montage.app.data.SettingsStore
 import studio.montage.app.ui.CrashLog
 import studio.montage.app.ui.*
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
             var route by remember { mutableStateOf<Route>(Route.Home) }
             // When the switch on the About screen is on, the update check runs once per app start.
             LaunchedEffect(Unit) {
-                if (UpdateCheck.autoOnOpen(this@MainActivity)) UpdateCheck.check(this@MainActivity) { }
+                if (FeatureStore(this@MainActivity).load().autoUpdateCheck && UpdateCheck.autoOnOpen(this@MainActivity)) UpdateCheck.check(this@MainActivity) { }
             }
 
             if (safeMode) {
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
                                 onDone = { route = Route.Editor })
                             Route.Brand -> BrandScreen(vm, onBack = { route = Route.Home })
                             Route.Export -> ExportScreen(vm, onBack = { route = Route.Editor })
-                            Route.Settings -> SettingsScreen(settings, onChange = { settings = it },
+                            Route.Settings -> SettingsScreen(vm, settings, onChange = { settings = it },
                                 onBack = { route = Route.Home }, onDiagnostics = { route = Route.Diagnostics },
                                 onOpen = { route = it })
                             Route.Diagnostics -> DiagnosticsScreen(vm, onBack = { route = Route.Home })
