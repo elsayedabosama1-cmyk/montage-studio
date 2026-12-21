@@ -34,6 +34,8 @@ sealed interface Route {
     data object Support : Route
     data object Faq : Route
     data object Legal : Route
+    data object Privacy : Route
+    data object Terms : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -99,7 +101,9 @@ class MainActivity : ComponentActivity() {
                             Route.About -> AboutScreen(onBack = { route = Route.Settings })
                             Route.Support -> SupportScreen(onBack = { route = Route.Settings })
                             Route.Faq -> FaqScreen(onBack = { route = Route.Settings })
-                            Route.Legal -> LegalScreen(onBack = { route = Route.Settings })
+                            Route.Legal -> LegalScreen(onBack = { route = Route.Settings }, onOpen = { route = it })
+                            Route.Privacy -> PrivacyScreen(onBack = { route = Route.Legal })
+                            Route.Terms -> TermsScreen(onBack = { route = Route.Legal })
                         }
                     }
                 }
