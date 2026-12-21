@@ -47,10 +47,14 @@ class ProjectStore(ctx: Context) {
         }
     }
 
-    fun load(id: String): Project? = try {
-        val f = file(id) ?: return null
-        if (!f.isFile) null else ProjectJson.decode(f.readText())
-    } catch (e: Exception) { null }
+    fun load(id: String): Project? {
+        return try {
+            val f = file(id) ?: return null
+            if (!f.isFile) null else ProjectJson.decode(f.readText())
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     fun list(): List<Project> = (dir.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: emptyArray())
         .filter { ProjectId.isValid(it.name.removeSuffix(".json")) }
