@@ -11,7 +11,7 @@ import org.json.JSONObject
  * app's entry, comes back as [Result.Failed].
  */
 object UpdateLogic {
-    const val APP_KEY = "montage"
+    const val APP_KEY = "montage-studio"
     const val MAX_BYTES = 64 * 1024
 
     sealed interface Result {
@@ -36,7 +36,10 @@ object UpdateLogic {
         if (body.isBlank()) return Result.Failed("empty response")
         if (body.length > MAX_BYTES) return Result.Failed("manifest too large")
         val root = try { JSONObject(body) } catch (e: Exception) { return Result.Failed("not JSON") }
-        val entry = root.optJSONObject(APP_KEY) ?: return Result.Failed("no entry for this app")
+        // The published manifest nests the apps under "apps"; a flat manifest is accepted too.
+        val entry = root.optJSONObject("apps")?.optJSONObject(APP_KEY)
+            ?: root.optJSONObject(APP_KEY)
+            ?: return Result.Failed("no entry for this app")
         val code = entry.optInt("versionCode", 0)
         if (code <= 0) return Result.Failed("bad versionCode in manifest")
         if (code <= installedCode) return Result.Current
