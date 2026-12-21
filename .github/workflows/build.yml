@@ -27,6 +27,65 @@ jobs:
       - name: Unit tests and test APK
         run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 
+      - name: Restore the release keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
+          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed release APK
+        env:
+          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
+          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
+          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
+        run: bash ./gradlew :app:assembleRelease --no-daemon
+
+      - name: The release APK must be signed with the production key
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "::error::APK is debug-signed"; exit 1; fi
+
+      - name: Report the release APK
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          {
+            echo "### Release APK"
+            echo ""
+            echo "- Size: $(stat -c%s "$APK") bytes"
+            echo "- APK SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo ""
+            echo '```'
+            grep -E 'Signer #1 certificate (DN|SHA-256)' "$RUNNER_TEMP/certs.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the signed release APK
+        if: github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
+          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          OUT="montage-studio-${VN}-${VC}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          echo "Release APK: $OUT ($(stat -c%s "$OUT") bytes)"
+          if ! gh release view montage-apk >/dev/null 2>&1; then
+            gh release create montage-apk --title "Montage Studio (APK)" --notes "نزّل $OUT وثبّته على الموبايل." --prerelease
+          fi
+          # ملف واحد بس: بنشيل الأصل القديم قبل ما نرفع الجديد.
+          gh release view montage-apk --json assets --jq '.assets[].name' | while read -r a; do
+            if [ -n "$a" ]; then gh release delete-asset montage-apk "$a" --yes; fi
+          done
+          gh release upload montage-apk "$OUT"
+
       # The account's Actions artifact storage quota is exhausted.
       # Keep one replaceable debug APK in a separate private-repository prerelease.
       - name: Publish latest test APK
