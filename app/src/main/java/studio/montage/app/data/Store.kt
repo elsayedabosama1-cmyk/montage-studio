@@ -5,6 +5,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import studio.montage.app.model.*
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * A project id becomes a file name, and an id can arrive from a backup file written by someone else.
@@ -27,16 +31,40 @@ class ProjectStore(ctx: Context) {
     /** The file for an id, or null when the id is unsafe or the path would leave the projects folder. */
     private fun file(id: String): File? = ProjectPaths.resolve(dir, id)
 
-    /** True when the project was written. A refused id writes nothing at all. */
-    @Synchronized fun save(p: Project): Boolean {
+    /**
+     * Persist through a unique temporary file in the same directory, flush it, then rename it over
+     * the destination. Never delete the existing project as a fallback: a failed move must preserve it.
+     */
+    @Synchronized fun save(p: Project): Boolean = writeProject(p, replaceExisting = true)
+
+    private fun writeProject(p: Project, replaceExisting: Boolean): Boolean {
         val target = file(p.id) ?: return false
-        val tmp = File(dir, "${p.id}.json.tmp")
+        var tmp: File? = null
         return try {
-            tmp.writeText(ProjectJson.encode(p))
-            if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) } else true
+            val tempPath = Files.createTempFile(dir.toPath(), ".${p.id}-", ".tmp")
+            tmp = tempPath.toFile()
+            FileOutputStream(tmp).use { stream ->
+                stream.write(ProjectJson.encode(p).toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
+            // Re-check immediately before moving. A symlink target is never followed or replaced.
+            if (file(p.id) == null) return false
+            if (replaceExisting) {
+                try {
+                    Files.move(tempPath, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } catch (e: AtomicMoveNotSupportedException) {
+                    // Same-directory move fallback; importantly, do not delete the old file first.
+                    Files.move(tempPath, target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } else {
+                // No REPLACE_EXISTING: a concurrent/existing project is preserved.
+                Files.move(tempPath, target.toPath())
+            }
+            true
         } catch (e: Exception) {
-            tmp.delete()
             false
+        } finally {
+            tmp?.delete()
         }
     }
 
@@ -79,7 +107,7 @@ class ProjectStore(ctx: Context) {
     @Synchronized fun saveNew(p: Project): Boolean {
         val target = file(p.id) ?: return false
         if (target.exists()) return false
-        return save(p)
+        return writeProject(p, replaceExisting = false)
     }
 
     fun duplicate(id: String): Project? = load(id)?.let {
