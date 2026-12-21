@@ -1,0 +1,6 @@
+versionName=0.24.6
+versionCode=43
+size=4558485
+sha256=1e71006d89d26347043de3296edaecb51f5b00276da3156bd21fa61cbf0ea056
+source_ref=fix/0.24.7-hardening
+source_sha=533064f7a208ab7d8452675946aa45be83bb09c4
