@@ -23,8 +23,8 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 41
-        versionName = "0.24.4"
+        versionCode = 42
+        versionName = "0.24.5"
     }
 
     signingConfigs {
@@ -38,6 +38,8 @@ android {
                 storePassword = envStorePassword
                 keyAlias = envKeyAlias
                 keyPassword = envKeyPassword
+                // v3 as well as v1/v2, signed with the same key.
+                enableV3Signing = true
             }
         } else if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
@@ -45,6 +47,7 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
+                enableV3Signing = true
             }
         }
     }

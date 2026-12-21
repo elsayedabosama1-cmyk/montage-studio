@@ -24,12 +24,31 @@ object UpdateLogic {
      * Only https links to the project's own GitHub pages are opened. A manifest that was edited to
      * point somewhere else cannot make the app launch an arbitrary URL.
      */
+    const val OWNER = "elsayedabosama1-cmyk"
+    const val RELEASES_REPO = "apk-releases"
+    const val PAGES_HOST = "elsayedabosama1-cmyk.github.io"
+    const val PAGES_PREFIX = "/policies/"
+
+    /**
+     * A manifest can be edited by whoever controls it, so the link it carries is pinned to this
+     * project and nothing else: https only, no userinfo, no port, an exact host, and a path that
+     * starts with this owner's releases repository (or the published policy folder on Pages).
+     * Anything else is refused and nothing is downloaded.
+     */
     fun isSafeReleaseUrl(url: String): Boolean {
         val u = try { java.net.URI(url) } catch (e: Exception) { return false }
         if (!u.scheme.equals("https", ignoreCase = true)) return false
+        if (u.userInfo != null || u.port != -1) return false
         val host = u.host?.lowercase() ?: return false
-        return host == "github.com" || host == "objects.githubusercontent.com" ||
-            host == "elsayedabosama1-cmyk.github.io"
+        val path = u.path ?: return false
+        if (path.contains("..") || path.contains("//") || path.contains('\\')) return false
+        val decoded = path.lowercase()
+        if (decoded.contains("%2e") || decoded.contains("%2f") || decoded.contains("%5c")) return false
+        return when (host) {
+            "github.com" -> path.startsWith("/$OWNER/$RELEASES_REPO/")
+            PAGES_HOST -> path.startsWith(PAGES_PREFIX)
+            else -> false
+        }
     }
 
     fun parseManifest(body: String, installedCode: Int): Result {

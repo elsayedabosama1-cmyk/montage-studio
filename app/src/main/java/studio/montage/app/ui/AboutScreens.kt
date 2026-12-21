@@ -339,9 +339,12 @@ private fun ProviderDisclosure() {
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
     var linkFailed by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     Frame(Lang.t("سياسة الخصوصية", "Privacy policy"), onBack) {
-        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · معرّف الحزمة studio.montage.app · الإصدار 0.23.2",
-            "Last updated: 21 December 2026 · package studio.montage.app · version 0.23.2"),
+        // Read from the installed package, so this line can never drift from the build again.
+        val version = AppInfo.versionName(ctx)
+        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · معرّف الحزمة ${ctx.packageName} · الإصدار $version",
+            "Last updated: 21 December 2026 · package ${ctx.packageName} · version $version"),
             style = MaterialTheme.typography.labelSmall, color = Muted)
 
         SectionTitle(Lang.t("الملخص", "Summary"))
@@ -470,8 +473,10 @@ fun TransparencyScreen(onBack: () -> Unit) {
 @Composable
 fun TermsScreen(onBack: () -> Unit) {
     var linkFailed by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     Frame(Lang.t("الحقوق والشروط", "Rights and terms"), onBack) {
-        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · الإصدار 0.23.2", "Last updated: 21 December 2026 · version 0.23.2"),
+        val version = AppInfo.versionName(ctx)
+        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · الإصدار $version", "Last updated: 21 December 2026 · version $version"),
             style = MaterialTheme.typography.labelSmall, color = Muted)
         SectionTitle(Lang.t("الاستخدام والمسؤولية", "Use and responsibility"))
         Text(
