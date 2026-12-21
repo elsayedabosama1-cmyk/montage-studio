@@ -57,7 +57,7 @@ fun HomeScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).background(Accent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Text("M", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
@@ -104,11 +104,11 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WorkspaceCard("✂", Lang.t("المحرر", "Editor"), Lang.t("تحكم كامل في الفيديو", "Full timeline control"), Accent, Modifier.weight(1f), onOpenEditor)
+                    WorkspaceCard("✂", Lang.t("المحرر", "Editor"), Lang.t("تحكم كامل في الفيديو", "Full timeline control"), MaterialTheme.colorScheme.primary, Modifier.weight(1f), onOpenEditor)
                     WorkspaceCard("✦", Lang.t("استوديو AI", "AI Studio"), Lang.t("سيناريو ومشاهد ذكية", "Scripts and AI scenes"), Color(0xFF8B83FF), Modifier.weight(1f), onScript)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WorkspaceCard("♫", Lang.t("استوديو الصوت", "Audio Studio"), Lang.t("موسيقى وتعليق ومؤثرات", "Music, voice and effects"), Accent2, Modifier.weight(1f), onAudioStudio)
+                    WorkspaceCard("♫", Lang.t("استوديو الصوت", "Audio Studio"), Lang.t("موسيقى وتعليق ومؤثرات", "Music, voice and effects"), MaterialTheme.colorScheme.secondary, Modifier.weight(1f), onAudioStudio)
                     WorkspaceCard("⚡", Lang.t("مونتاج سريع", "Quick Edit"), Lang.t("نتيجة أسرع بخطوات أقل", "Polished edits in fewer steps"), Color(0xFFFFB454), Modifier.weight(1f), onFastEdit)
                 }
             }
