@@ -80,6 +80,8 @@ jobs:
   publish:
     permissions:
       contents: write
+    # أسرار التوقيع بقت في environment محمي، مش على مستوى المستودع.
+    environment: release-signing
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish == 'yes'
     runs-on: ubuntu-latest
@@ -156,6 +158,8 @@ jobs:
   handoff:
     permissions:
       contents: write
+    # أسرار التوقيع بقت في environment محمي، مش على مستوى المستودع.
+    environment: release-signing
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && inputs.publish == 'yes'
     runs-on: ubuntu-latest
@@ -214,6 +218,8 @@ jobs:
   artifact:
     permissions:
       contents: write
+    # أسرار التوقيع بقت في environment محمي، مش على مستوى المستودع.
+    environment: release-signing
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
     runs-on: ubuntu-latest
     timeout-minutes: 40
