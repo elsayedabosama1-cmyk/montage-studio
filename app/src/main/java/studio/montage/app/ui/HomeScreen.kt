@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -181,6 +183,7 @@ private fun WorkspaceCard(glyph: String, title: String, subtitle: String, tint: 
 
 @Composable
 private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Unit) {
+    var confirmDelete by remember { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth().clickable { vm.load(project); onOpen() }, shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,9 +200,27 @@ private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Uni
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(Lang.t("نسخ", "Duplicate"), Modifier.weight(1f)) { vm.duplicateProject(project.id) }
-                Btn(Lang.t("حذف", "Delete"), Modifier.weight(1f)) { vm.deleteProject(project.id) }
+                Btn(Lang.t("حذف", "Delete"), Modifier.weight(1f)) { confirmDelete = true }
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(Lang.t("حذف المشروع؟", "Delete this project?")) },
+            text = {
+                Text(Lang.t("هيتحذف \"${project.name}\" نهائيًا من الجهاز، ومش هينفع نرجّعه. لو محتاجه، اعمل نسخة من الإعدادات › نسخة المشاريع واستعادتها الأول.",
+                    "\"${project.name}\" will be deleted from the device for good and cannot be undone. If you need it, export a backup from Settings > Project backup and restore first."))
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteProject(project.id); confirmDelete = false }) {
+                    Text(Lang.t("احذف نهائيًا", "Delete for good"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(Lang.t("إلغاء", "Cancel")) }
+            }
+        )
     }
 }
 

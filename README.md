@@ -1,3 +1,5 @@
+> **الإصدار الحالي: 0.23.0 (versionCode 34).** نسخة 0.22.2 كانت versionCode 24، أي أقل من 0.21.0 (33)، فكانت مش هتتثبّت فوقها؛ 0.23.0 بتصلّح الترقيم.
+
 > **حالة المستودع / Repository status**
 >
 > This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.12.0 (versionCode 12)**. `master` is the canonical branch; `main` is synchronized with it.
@@ -143,7 +145,7 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 - أصوات Azure اختيارية وتتطلب مفتاحًا ومنطقة من المستخدم، ويُرسل إليها نص السرد. صوت الهاتف المحلي لا يحتاج إنترنت.
 - إذا أردت إبقاء النص محليًا، اختر صوت الهاتف بدل Edge أو Azure.
 
-النسخ الاحتياطي متوقف عن قصد (`android:allowBackup="false"` في الـmanifest): بيانات المشاريع والإعدادات لا تنتقل إلى نسخة احتياطية سحابية أو جهاز آخر دون علمك.
+النسخ الاحتياطي التلقائي متوقف عن قصد (`android:allowBackup="false"` في الـmanifest). بدله فيه تصدير واستعادة يدويين من الإعدادات: ملف JSON فيه المشاريع، من غير أي مفاتيح، ومحمي ببصمة SHA-256 بتُفحص قبل الاستعادة.
 
 ## الترخيص
 

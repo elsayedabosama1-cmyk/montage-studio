@@ -65,9 +65,13 @@ object UpdateCheck {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_AUTO, on).apply()
     }
 
-    /** Runs off the main thread and calls back on it. The last-check time is recorded either way. */
-    fun check(ctx: Context, onResult: (UpdateLogic.Result) -> Unit) {
+    /**
+     * Runs off the main thread and calls back on it. The last-check time is recorded either way.
+     * The automatic check on open obeys the local feature switch; a manual check passes [force].
+     */
+    fun check(ctx: Context, force: Boolean = false, onResult: (UpdateLogic.Result) -> Unit) {
         val app = ctx.applicationContext
+        if (!force && !studio.montage.app.data.FeatureStore(app).load().autoUpdateCheck) return
         Thread {
             val result = try {
                 fetch(app)

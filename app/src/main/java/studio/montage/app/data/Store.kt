@@ -20,6 +20,17 @@ class ProjectStore(ctx: Context) {
     fun list(): List<Project> = (dir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
         .mapNotNull { try { ProjectJson.decode(it.readText()) } catch (e: Exception) { null } }.sortedByDescending { it.modifiedAt }
     fun delete(id: String) { file(id).delete() }
+    /** Restores projects from a verified bundle. A clashing id gets a fresh one so nothing is overwritten. */
+    fun importAll(projects: List<Project>): Int {
+        var n = 0
+        projects.forEach { p ->
+            val target = if (file(p.id).exists()) p.copy(id = newId()) else p
+            save(target)
+            n++
+        }
+        return n
+    }
+
     fun duplicate(id: String): Project? = load(id)?.let { val c = it.copy(id = newId(), name = it.name + " (copy)", modifiedAt = System.currentTimeMillis()); save(c); c }
 }
 

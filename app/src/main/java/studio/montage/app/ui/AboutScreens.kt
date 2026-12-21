@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import studio.montage.app.data.Providers
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -156,7 +157,9 @@ fun AboutScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.labelSmall, color = Muted)
 
         SectionTitle(Lang.t("الحالة", "Status"))
-        AboutRow("🏷", Lang.t("الإصدار", "Version"), ltr("$version ($code)"))
+        AboutRow("🏷", Lang.t("اسم الإصدار", "Version name"), ltr(version))
+        AboutRow("🏗", Lang.t("رقم البناء", "Build number"), ltr(code.toString()))
+        AboutRow("📦", Lang.t("اسم الحزمة", "Package name"), ltr(ctx.packageName))
         AboutRow("🔄", Lang.t("آخر فحص للتحديث", "Last update check"), ltr(stateText),
             valueColor = if (result is UpdateLogic.Result.Failed) Color(0xFFFF5C5C) else Accent2)
 
@@ -183,7 +186,7 @@ fun AboutScreen(onBack: () -> Unit) {
             if (checking) return@Btn
             checking = true
             result = null
-            UpdateCheck.check(ctx) { r ->
+            UpdateCheck.check(ctx, force = true) { r ->
                 checking = false
                 result = r
                 lastMs = UpdateCheck.lastCheckMs(ctx)
@@ -322,56 +325,101 @@ fun FaqScreen(onBack: () -> Unit) {
 
 // ---------------------------------------------------------------- Legal
 
+/** One list both documents read from, so the words inside the app cannot drift from the code. */
+@Composable
+private fun ProviderDisclosure() {
+    Providers.ALL.forEach { p ->
+        Text(Lang.t(p.nameAr, p.nameEn), style = MaterialTheme.typography.titleSmall, color = Accent,
+            modifier = Modifier.padding(top = 8.dp))
+        Text(ltr(p.host), style = MaterialTheme.typography.labelSmall, color = Muted)
+        Text(Lang.t(p.receivesAr, p.receivesEn), style = MaterialTheme.typography.bodySmall, color = OnDark)
+    }
+}
+
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
     var linkFailed by remember { mutableStateOf(false) }
     Frame(Lang.t("سياسة الخصوصية", "Privacy policy"), onBack) {
-        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · معرّف الحزمة studio.montage.app",
-            "Last updated: 21 December 2026 · package studio.montage.app"),
+        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · معرّف الحزمة studio.montage.app · الإصدار 0.23.2",
+            "Last updated: 21 December 2026 · package studio.montage.app · version 0.23.2"),
             style = MaterialTheme.typography.labelSmall, color = Muted)
 
         SectionTitle(Lang.t("الملخص", "Summary"))
-        Text(Lang.t("مونتاج محرر فيديو بيعمل على جهازك. التحرير والمعاينة والتصدير كلهم محليين. الإنترنت بيستخدم فى حاجتين بس: مسار «من نص» لو إنت اللى فعّلته بمفاتيحك، وفحص التحديث اللي بيقرا ملف عام.",
-            "Montage is a video editor that runs on your device. Editing, preview and export are local. The network is used for two things only: the optional from-script path when you enable it with your own keys, and the update check that reads one public file."),
+        Text(Lang.t("مونتاج محرر فيديو بيشتغل على جهازك. التحرير والمعاينة والتحليل والتصدير كلهم محليين، ومفيش رفع لأى فيديو أو صوت أو مشروع. الإنترنت بيتستخدم فى حاجتين بس: فحص التحديث، ومسار إنتاج الفيديو الاختيارى اللي إنت بتفعّله بنفسك.",
+            "Montage is a video editor that runs on your device. Editing, preview, analysis and export are all local, and no video, audio or project is uploaded. The network is used for two things only: the update check, and the optional production path you enable yourself."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
         SectionTitle(Lang.t("مفيش جمع بيانات", "Nothing is collected"))
-        Text(Lang.t("مفيش تحليلات ولا تقارير أعطال ولا معرّفات إعلانية ولا تتبّع، ومفيش بيع أو مشاركة لأى بيانات مع أى طرف. مفيش رفع لأى فيديو أو صوت أو مشروع.",
-            "No analytics, no crash reports, no advertising identifiers, no tracking, and no selling or sharing of any data with anyone. No video, audio or project is ever uploaded."),
+        Text(Lang.t("مفيش تحليلات ولا تتبّع ولا معرّفات إعلانية ولا بيع أو مشاركة لأى بيانات. التطبيق مبيبعتش تقارير أعطال لأى سيرفر: لو حصل انهيار، بيتكتب سجل محلى على جهازك وبيتقرا جوه التطبيق بس.",
+            "No analytics, no tracking, no advertising identifiers, and no selling or sharing of any data. The app sends no crash reports to any server: if it crashes, a local log is written on your device and read only inside the app."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
         SectionTitle(Lang.t("اللى بيتخزن على جهازك", "What is stored on your device"))
-        Text(Lang.t("المشاريع (ملف JSON لكل مشروع، بكتابة ذرّية)، سجل انهيار محلى بيتقرا جوه التطبيق بس، ومفاتيح الخدمات اللي تدخلها بنفسك.",
-            "Projects (one JSON file each, written atomically), a local crash log read only inside the app, and the service keys you enter yourself."),
+        Text(Lang.t("• المشاريع: ملف JSON لكل مشروع داخل مساحة التطبيق الخاصة، بكتابة ذرّية بعد كل تعديل.\n" +
+            "• الهوية البصرية والإعدادات والميزات والموافقات وسجل التغييرات: تخزين محلى داخل التطبيق.\n" +
+            "• مفاتيح الخدمات اللي تدخلها بنفسك: مشفّرة على الجهاز (EncryptedSharedPreferences).\n" +
+            "• سجل الأعطال: ملف محلى بيتقرا فى شاشة التشخيص.\n" +
+            "• الفيديوهات المصدّرة: بتتحفظ فى معرضك تحت Movies/MontageStudio لو اخترت كده.",
+            "• Projects: one JSON file per project inside the app's private storage, written atomically after every edit.\n" +
+            "• Brand kit, settings, features, consents and the change log: local storage inside the app.\n" +
+            "• Service keys you enter yourself: encrypted on the device (EncryptedSharedPreferences).\n" +
+            "• Crash log: a local file read in the diagnostics screen.\n" +
+            "• Exported videos: saved to your gallery under Movies/MontageStudio when you choose that."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("مين يشوف إيه", "Who can see what"))
+        Text(Lang.t("المشاريع والمفاتيح والسجل كلهم فى مساحة التطبيق الخاصة: مفيش تطبيق تانى بيقراهم، وأى حد بيفتح تليفونك المفتوح بيشوف التطبيق. مفيش نسخة على أى سيرفر.",
+            "Projects, keys and the log all sit in the app's private storage: no other app reads them, and anyone holding your unlocked phone can open the app. There is no copy on any server."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
         SectionTitle(Lang.t("الإنترنت: إمتى وليه", "Network: when and why"))
-        Text(Lang.t("١) فحص التحديث: طلب GET لملف عام فيه آخر إصدار لكل تطبيق، بدون أى بيانات عنك وبدون معرّف جهاز.\n" +
-            "٢) مسار «من نص» الاختيارى: بيبعت النص أو وصف الصورة للخدمة اللي إنت فعّلتها بمفتاحك (Azure أو Edge للصوت، Cloudflare أو Replicate أو Pollinations للصورة). لو مفيش مفاتيح، مفيش إرسال.",
-            "1) Update check: a GET for one public file listing the newest version of each app, with no data about you and no device identifier.\n" +
-            "2) The optional from-script path sends the narration text or image description to the service you enabled with your own key (Azure or Edge for voice; Cloudflare, Replicate or Pollinations for images). No keys, nothing sent."),
+        Text(Lang.t("١) فحص التحديث: طلب GET لملف عام فيه آخر إصدار، بدون أى بيانات عنك وبدون معرّف جهاز. تقدر تقفله من الإعدادات › الميزات.\n" +
+            "٢) مسار إنتاج الفيديو (اختيارى): بيبعت نص التعليق أو وصف الصورة للخدمة اللي إنت فعّلتها. مفيش إرسال قبل موافقتك، والموافقة لكل مزوّد على حدة وبتتلغى من الإعدادات › الإفصاح والموافقات.",
+            "1) Update check: a GET for one public file holding the latest version, with no data about you and no device identifier. You can switch it off in Settings > Features.\n" +
+            "2) The optional production path sends the narration text or image description to the service you enabled. Nothing is sent before you agree, consent is per provider, and it can be revoked in Settings > Disclosure and consent."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
+        SectionTitle(Lang.t("المزوّدون واللى بيتبعت لهم", "Providers and what they receive"))
+        ProviderDisclosure()
+        Text(Lang.t("خدمة الكلام فى أندرويد بتشتغل وقت الإملاء بس، وممكن تكون على الجهاز أو عبر Google حسب تليفونك.",
+            "The Android speech service runs only while you dictate, and may run on the device or through Google depending on your phone."),
+            style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 6.dp))
+
         SectionTitle(Lang.t("المفاتيح", "Keys"))
-        Text(Lang.t("مفاتيح Azure وReplicate وCloudflare بتتخزن مشفّرة على الجهاز (EncryptedSharedPreferences). مفيش مفتاح مضمّن فى التطبيق ولا فى المستودع.",
-            "Azure, Replicate and Cloudflare keys are stored encrypted on the device (EncryptedSharedPreferences). No key is built into the app or the repository."),
+        Text(Lang.t("مفاتيح Azure وReplicate وCloudflare بتتخزن مشفّرة على الجهاز. مفيش مفتاح مضمّن فى التطبيق ولا فى المستودع، والمفاتيح مش بتدخل فى نسخة المشاريع المصدّرة.",
+            "Azure, Replicate and Cloudflare keys are stored encrypted on the device. No key is built into the app or the repository, and keys never go into an exported project backup."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
         SectionTitle(Lang.t("الأذونات", "Permissions"))
-        Text(Lang.t("الإنترنت: فحص التحديث والخدمات الاختيارية. قراءة الفيديو والصور والصوت: للتحرير. الميكروفون: الإملاء بالصوت بس، وبيتوقف لما تسيبه. الإشعارات والخدمة الأمامية: إكمال الإنتاج فى الخلفية. مفيش صلاحية موقع ولا جهات اتصال.",
-            "Internet: the update check and the optional services. Reading video, images and audio: for editing. Microphone: dictation only, and it stops when you leave it. Notifications and the foreground service: to finish production in the background. No location or contacts permission."),
+        Text(Lang.t("• الإنترنت: فحص التحديث والخدمات الاختيارية.\n" +
+            "• قراءة الفيديو والصور والصوت: لعرض الوسائط وتحريرها.\n" +
+            "• الميكروفون (RECORD_AUDIO): زر الإملاء فقط، بيتطلب منك وقت الضغط، وبيتوقف لما تسيبه. مفيش تسجيل بيتحفظ.\n" +
+            "• الإشعارات والخدمة الأمامية: إكمال الإنتاج فى الخلفية.\n" +
+            "• مفيش صلاحية موقع ولا جهات اتصال ولا سجل مكالمات.",
+            "• Internet: the update check and the optional services.\n" +
+            "• Reading video, images and audio: to show and edit your media.\n" +
+            "• Microphone (RECORD_AUDIO): dictation only, asked when you press it, and it stops when you leave it. No recording is stored.\n" +
+            "• Notifications and the foreground service: to finish production in the background.\n" +
+            "• No location, contacts or call-log permission."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
         SectionTitle(Lang.t("النسخ الاحتياطى والحذف", "Backup and deletion"))
-        Text(Lang.t("النسخ الاحتياطى معطّل، فمشاريعك ومفاتيحك مش بتطلع لنسخة سحابية. حذف بيانات التطبيق من إعدادات أندرويد يمسح كل حاجة نهائيًا، والملفات المصدّرة تفضل فى معرضك أو مجلد التصدير حسب اختيارك.",
-            "Backup is off, so your projects and keys never reach a cloud copy. Clearing the app's data in Android settings erases everything permanently; exported files stay in your gallery or export folder as you chose."),
+        Text(Lang.t("النسخ الاحتياطى التلقائى معطّل (allowBackup=false)، فمشاريعك ومفاتيحك مش بتطلع لنسخة سحابية. بدله فيه تصدير واستعادة يدويين من الإعدادات: ملف JSON فيه المشاريع من غير أى مفاتيح، وبيتفحص بـSHA-256 قبل الاستعادة فأى ملف متغيّر أو ناقص بيترفض. حذف بيانات التطبيق من إعدادات أندرويد يمسح المشاريع والمفاتيح نهائيًا، والملفات المصدّرة تفضل فى معرضك.",
+            "Automatic backup is off (allowBackup=false), so your projects and keys never reach a cloud copy. Instead there is manual export and restore in Settings: a JSON file holding the projects with no keys, checked with SHA-256 before restoring, so a changed or truncated file is refused. Clearing the app's data in Android settings erases projects and keys permanently; exported files stay in your gallery."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("مدة الاحتفاظ", "How long it is kept"))
+        Text(Lang.t("البيانات بتفضل على جهازك لحد ما تحذفها أو تلغى التثبيت. مفيش نسخة عندنا ولا عند أى طرف تالت.",
+            "Data stays on your device until you delete it or uninstall. There is no copy with us or with any third party."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
         SectionTitle(Lang.t("الأطفال والتغييرات", "Children and changes"))
-        Text(Lang.t("التطبيق أداة شخصية لصاحبه، مش موجّه للأطفال، ومش بيجمع أى بيانات عن أى مستخدم. أى تغيير فى السياسة بيظهر فى الشاشة دى ومعاه تاريخه.",
-            "The app is a personal tool for its owner, not aimed at children, and collects no data about any user. Any change to this policy appears on this screen with its date."),
+        Text(Lang.t("التطبيق أداة شخصية لصاحبه، مش موجّه للأطفال، ومش بيجمع أى بيانات عن أى مستخدم. أى تغيير فى السياسة بيظهر فى الشاشة دى ومعاه تاريخه، وبيتحدّث معاه الملف المنشور.",
+            "The app is a personal tool for its owner, not aimed at children, and collects no data about any user. Any change to this policy appears on this screen with its date, and the published file is updated with it."),
             style = MaterialTheme.typography.bodyMedium, color = OnDark)
 
+        SectionTitle(Lang.t("التواصل", "Contact"))
+        Text(ltr(SUPPORT_EMAIL), style = MaterialTheme.typography.bodyMedium, color = OnDark)
         if (PRIVACY_URL.isNotBlank()) {
             LinkRow(Lang.t("نفس السياسة منشورة على الموقع", "The same policy published on the site"), PRIVACY_URL) { linkFailed = true }
         }
@@ -380,21 +428,67 @@ fun PrivacyScreen(onBack: () -> Unit) {
 }
 
 @Composable
+fun TransparencyScreen(onBack: () -> Unit) {
+    Frame(Lang.t("الشفافية", "Transparency"), onBack) {
+        Text(Lang.t("إيه اللي بيتخزن، وفين، ومين يشوفه — من غير كلام عام.",
+            "What is stored, where, and who can see it. No general wording."),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
+
+        SectionTitle(Lang.t("على جهازك", "On your device"))
+        listOf(
+            Triple(Lang.t("المشاريع", "Projects"), Lang.t("ملف JSON لكل مشروع فى مساحة التطبيق الخاصة", "one JSON file per project in the app's private storage"), Lang.t("التطبيق بس", "the app only")),
+            Triple(Lang.t("الهوية البصرية", "Brand kit"), Lang.t("ملف محلى فى مساحة التطبيق", "a local file in the app storage"), Lang.t("التطبيق بس", "the app only")),
+            Triple(Lang.t("الإعدادات والميزات", "Settings and features"), Lang.t("تخزين محلى داخل التطبيق", "local storage inside the app"), Lang.t("التطبيق بس", "the app only")),
+            Triple(Lang.t("الموافقات وسجل التغييرات", "Consents and change log"), Lang.t("تخزين محلى داخل التطبيق", "local storage inside the app"), Lang.t("التطبيق بس", "the app only")),
+            Triple(Lang.t("مفاتيح الخدمات", "Service keys"), Lang.t("مشفّرة على الجهاز", "encrypted on the device"), Lang.t("التطبيق بس", "the app only")),
+            Triple(Lang.t("سجل الأعطال", "Crash log"), Lang.t("ملف محلى بيتقرا فى شاشة التشخيص", "a local file read in the diagnostics screen"), Lang.t("إنت، من جوه التطبيق", "you, inside the app")),
+            Triple(Lang.t("الفيديوهات المصدّرة", "Exported videos"), Lang.t("Movies/MontageStudio فى المعرض", "Movies/MontageStudio in the gallery"), Lang.t("أى تطبيق بيقرا المعرض", "any app that reads the gallery")),
+            Triple(Lang.t("نسخة المشاريع المصدّرة", "Exported project backup"), Lang.t("ملف JSON فى المكان اللي إنت تختاره", "a JSON file where you choose to save it"), Lang.t("أي حد توصله النسخة", "whoever you give the file to"))
+        ).forEach { row ->
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(row.first, style = MaterialTheme.typography.bodyMedium, color = OnDark)
+                Text(Lang.t("فين: ", "Where: ") + row.second, style = MaterialTheme.typography.labelSmall, color = Muted)
+                Text(Lang.t("مين يشوفه: ", "Who sees it: ") + row.third, style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+        }
+
+        SectionTitle(Lang.t("اللي بيطلع بره الجهاز", "What leaves the device"))
+        ProviderDisclosure()
+
+        SectionTitle(Lang.t("اللي مش بيطلع أبدًا", "What never leaves the device"))
+        Text(Lang.t("ملفات الفيديو والصوت الخام، وأسماء ملفاتك، ومشاريعك كاملة، ومعرّف الجهاز، والموقع، وجهات الاتصال، وسجل الأعطال. مفيش تحليلات ولا تتبّع ولا إعلانات.",
+            "Your raw video and audio files, your file names, your full projects, the device identifier, location, contacts and the crash log. No analytics, no tracking, no ads."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("تحكمك", "Your control"))
+        Text(Lang.t("كل مزوّد بيتفعّل بموافقة منفصلة، وبتتلغى من الإعدادات › الإفصاح والموافقات. الميزات اللي بتستخدم الإنترنت بتتقفل من الإعدادات › الميزات. تصدير المشاريع واستعادتها من الإعدادات، والنسخة من غير أى مفاتيح.",
+            "Each provider is enabled by a separate consent you can revoke in Settings > Disclosure and consent. Features that use the network can be switched off in Settings > Features. Projects are exported and restored from Settings, and the backup holds no keys."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+    }
+}
+
+@Composable
 fun TermsScreen(onBack: () -> Unit) {
     var linkFailed by remember { mutableStateOf(false) }
     Frame(Lang.t("الحقوق والشروط", "Rights and terms"), onBack) {
+        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · الإصدار 0.23.2", "Last updated: 21 December 2026 · version 0.23.2"),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
         SectionTitle(Lang.t("الاستخدام والمسؤولية", "Use and responsibility"))
         Text(
             Lang.t(
                 "مونتاج للاستخدام الشخصى، مجانى ومن غير إعلانات.\n" +
-                "إنت المسؤول عن الفيديوهات والصور والنصوص اللي بتدخلها وعن اللي بتعمله بيها.\n" +
-                "التطبيق مش تابع لأى جهة خارجية، والخدمات الاختيارية اللي بتفعّلها بمفاتيحك مسؤوليتها على مزوّدها.\n" +
-                "مفيش ضمان: التطبيق كما هو، واحتفظ بنسخة من ملفاتك المهمة قبل التصدير.\n" +
+                "إنت المسؤول عن الفيديوهات والصور والنصوص اللي بتدخلها، وعن حقوق استخدامها، وعن اللي بتعمله بيها.\n" +
+                "إنتاج الفيديو بالذكاء الاصطناعى بيستخدم خدمات خارجية بمفاتيحك: شروطها وأسعارها وحدودها مسؤولية مزوّدها، وأى رصيد بيتخصم من حسابك إنت. الناتج مش مضمون إنه دقيق أو مناسب لغرض معيّن، ومسؤولية مراجعته قبل النشر عليك.\n" +
+                "التطبيق مش تابع لأى جهة خارجية.\n" +
+                "مفيش ضمان: التطبيق كما هو. استخدم تصدير المشاريع من الإعدادات واحتفظ بنسخة قبل أى تحديث أو تغيير جهاز.\n" +
+                "التحديثات ممكن تغيّر أو تشيل ميزة؛ رقم الإصدار بيزيد مع كل نسخة عشان التثبيت فوق القديم يشتغل.\n" +
                 "لو حصلت مشكلة، اكتبها فى صفحة الدعم ومعاها الإصدار ونسخة أندرويد.",
                 "Montage is for personal use, free and without ads.\n" +
-                "You are responsible for the video, images and text you bring in and for what you make with them.\n" +
-                "The app is not affiliated with any outside party; the optional services you enable with your own keys are their providers' responsibility.\n" +
-                "No warranty: the app is provided as is, and keep a copy of important files before exporting.\n" +
+                "You are responsible for the video, images and text you bring in, for the rights to use them, and for what you make with them.\n" +
+                "AI production uses outside services with your own keys: their terms, prices and limits are their providers' responsibility, and any credit is charged to your account. Output is not guaranteed to be accurate or fit for a purpose, and reviewing it before publishing is on you.\n" +
+                "The app is not affiliated with any outside party.\n" +
+                "No warranty: the app is provided as is. Use the project export in Settings and keep a copy before any update or device change.\n" +
+                "Updates may change or remove a feature; the version code rises with every build so installing over the old one works.\n" +
                 "If something goes wrong, write it on the support page with the app version and Android version."
             ),
             style = MaterialTheme.typography.bodyMedium, color = OnDark
@@ -410,10 +504,15 @@ fun TermsScreen(onBack: () -> Unit) {
 
 @Composable
 fun LegalScreen(onBack: () -> Unit, onOpen: (studio.montage.app.Route) -> Unit = {}) {
+    var showTransparency by remember { mutableStateOf(false) }
+    if (showTransparency) {
+        TransparencyScreen(onBack = { showTransparency = false })
+        return
+    }
     Frame(Lang.t("قانونى", "Legal"), onBack) {
         SectionTitle(Lang.t("المستندات", "Documents"))
-        Text(Lang.t("المستندين جوه التطبيق وبيقراوه من غير إنترنت، ونفس النص منشور على موقع السياسات.",
-            "Both documents live inside the app and read offline; the same text is published on the policy site."),
+        Text(Lang.t("التلاتة جوه التطبيق وبيتقراو من غير إنترنت، ومكتوبين من اللي التطبيق بيعمله فعلًا.",
+            "All three live inside the app, read offline, and are written from what the app actually does."),
             style = MaterialTheme.typography.labelSmall, color = Muted)
         Btn(Lang.t("سياسة الخصوصية", "Privacy policy"), Modifier.fillMaxWidth(), primary = true) {
             onOpen(studio.montage.app.Route.Privacy)
@@ -421,9 +520,11 @@ fun LegalScreen(onBack: () -> Unit, onOpen: (studio.montage.app.Route) -> Unit =
         Btn(Lang.t("الحقوق والشروط", "Rights and terms"), Modifier.fillMaxWidth()) {
             onOpen(studio.montage.app.Route.Terms)
         }
+        Btn(Lang.t("الشفافية: إيه اللي بيتخزن وفين ومين يشوفه", "Transparency: what is stored, where, and who sees it"),
+            Modifier.fillMaxWidth()) { showTransparency = true }
         SectionTitle(Lang.t("الخصوصية فى سطر", "Privacy in one line"))
-        Text(Lang.t("مفيش جمع بيانات ولا تتبّع ولا إعلانات. المشاريع والمفاتيح على جهازك، والنسخ الاحتياطى معطّل.",
-            "No data collection, no tracking, no ads. Projects and keys stay on your device, and backup is off."),
+        Text(Lang.t("مفيش جمع بيانات ولا تتبّع ولا إعلانات. المشاريع والمفاتيح على جهازك، والنسخ الاحتياطى التلقائى مقفول، وفيه تصدير واستعادة يدويين.",
+            "No data collection, no tracking, no ads. Projects and keys stay on your device, automatic backup is off, and manual export and restore are there."),
             style = MaterialTheme.typography.labelSmall, color = Muted)
     }
 }
