@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import studio.montage.app.model.Project
 import studio.montage.app.model.ProjectJson
+import studio.montage.app.model.TrackType
 import java.security.MessageDigest
 
 /**
@@ -14,6 +15,10 @@ import java.security.MessageDigest
 object ProjectBundle {
     const val FORMAT = "montage-project-bundle"
     const val FORMAT_VERSION = 1
+
+    /** Limits checked before anything is parsed or written, so a hostile file is refused cheaply. */
+    const val MAX_CHARS = 8 * 1024 * 1024
+    const val MAX_PROJECTS = 200
 
     sealed interface Result {
         data class Ok(val projects: List<Project>, val brand: BrandKit?) : Result
@@ -36,6 +41,9 @@ object ProjectBundle {
     }
 
     fun parse(text: String): Result {
+        if (text.length > MAX_CHARS) {
+            return Result.Error("النسخة أكبر من الحد المسموح (٨ ميجا).", "The bundle is larger than the 8 MB limit.")
+        }
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
@@ -59,6 +67,9 @@ object ProjectBundle {
         if (root.optInt("projectCount", -1) != arr.length()) {
             return Result.Error("عدد المشاريع مش مطابق للبيانات.", "The project count does not match the data.")
         }
+        if (arr.length() > MAX_PROJECTS) {
+            return Result.Error("النسخة فيها أكتر من ${MAX_PROJECTS} مشروع.", "The bundle holds more than ${MAX_PROJECTS} projects.")
+        }
         val out = ArrayList<Project>(arr.length())
         for (i in 0 until arr.length()) {
             val project = try {
@@ -66,12 +77,41 @@ object ProjectBundle {
             } catch (e: Exception) {
                 return Result.Error("مشروع رقم ${i + 1} تالف.", "Project ${i + 1} is damaged.")
             }
+            val problem = problemWith(project, i + 1)
+            if (problem != null) return problem
             out.add(project)
         }
         val brand = payload.optJSONObject("brand")?.let {
             try { BrandKit.fromJson(it) } catch (e: Exception) { null }
         }
         return Result.Ok(out, brand)
+    }
+
+    /**
+     * The fields a restore depends on. An id that would become an unsafe file name, a missing name, a
+     * project with no video track or a clip with no source is refused here, before any file is written.
+     */
+    private fun problemWith(project: Project, position: Int): Result.Error? {
+        if (!ProjectId.isValid(project.id)) {
+            return Result.Error("مشروع رقم $position فيه معرّف غير صالح.", "Project $position has an unsafe id.")
+        }
+        if (project.name.isBlank()) {
+            return Result.Error("مشروع رقم $position من غير اسم.", "Project $position has no name.")
+        }
+        if (project.tracks.isEmpty() || project.tracks.none { it.type == TrackType.VIDEO }) {
+            return Result.Error("مشروع رقم $position من غير مسار فيديو.", "Project $position has no video track.")
+        }
+        project.tracks.forEach { track ->
+            track.clips.forEach { clip ->
+                if (clip.uri.isBlank()) {
+                    return Result.Error("مشروع رقم $position فيه مقطع من غير مصدر.", "Project $position has a clip with no source.")
+                }
+                if (clip.outMs < clip.inMs || clip.inMs < 0) {
+                    return Result.Error("مشروع رقم $position فيه مقطع بحدود وقت غير صالحة.", "Project $position has a clip with invalid trim bounds.")
+                }
+            }
+        }
+        return null
     }
 
     private fun sha256(s: String): String =

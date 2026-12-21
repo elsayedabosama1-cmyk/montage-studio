@@ -6,32 +6,75 @@ import org.json.JSONObject
 import studio.montage.app.model.*
 import java.io.File
 
+/**
+ * A project id becomes a file name, and an id can arrive from a backup file written by someone else.
+ * So the shape is checked first, and the resolved path is checked against the projects folder second:
+ * a name that looks fine but resolves outside the folder is still refused.
+ */
+object ProjectId {
+    const val MAX_LENGTH = 64
+    private val shape = Regex("^[A-Za-z0-9_-]{1,$MAX_LENGTH}$")
+
+    fun isValid(id: String): Boolean =
+        id.isNotEmpty() && id.length <= MAX_LENGTH && shape.matches(id) &&
+            !id.contains("..") && !id.contains('/') && !id.contains('\\')
+}
+
 /** Projects are stored as one JSON file each in app-private storage. Writes are atomic (temp file + rename). */
 class ProjectStore(ctx: Context) {
     private val dir = File(ctx.filesDir, "projects").apply { mkdirs() }
-    private fun file(id: String) = File(dir, "$id.json")
+    private val rootPath: String = try { dir.canonicalPath } catch (e: Exception) { dir.absolutePath }
 
-    @Synchronized fun save(p: Project) {
-        val tmp = File(dir, "${p.id}.json.tmp")
-        tmp.writeText(ProjectJson.encode(p))
-        if (!tmp.renameTo(file(p.id))) { file(p.id).delete(); tmp.renameTo(file(p.id)) }
+    /** The file for an id, or null when the id is unsafe or the path would leave the projects folder. */
+    private fun file(id: String): File? {
+        if (!ProjectId.isValid(id)) return null
+        val f = File(dir, "$id.json")
+        val canonical = try { f.canonicalPath } catch (e: Exception) { return null }
+        val parent = File(canonical).parentFile?.canonicalPath ?: return null
+        return if (parent == rootPath) f else null
     }
-    fun load(id: String): Project? = try { ProjectJson.decode(file(id).readText()) } catch (e: Exception) { null }
-    fun list(): List<Project> = (dir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
-        .mapNotNull { try { ProjectJson.decode(it.readText()) } catch (e: Exception) { null } }.sortedByDescending { it.modifiedAt }
-    fun delete(id: String) { file(id).delete() }
+
+    /** True when the project was written. A refused id writes nothing at all. */
+    @Synchronized fun save(p: Project): Boolean {
+        val target = file(p.id) ?: return false
+        val tmp = File(dir, "${p.id}.json.tmp")
+        return try {
+            tmp.writeText(ProjectJson.encode(p))
+            if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) } else true
+        } catch (e: Exception) {
+            tmp.delete()
+            false
+        }
+    }
+
+    fun load(id: String): Project? = try {
+        val f = file(id) ?: return null
+        if (!f.isFile) null else ProjectJson.decode(f.readText())
+    } catch (e: Exception) { null }
+
+    fun list(): List<Project> = (dir.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: emptyArray())
+        .filter { ProjectId.isValid(it.name.removeSuffix(".json")) }
+        .mapNotNull { try { ProjectJson.decode(it.readText()) } catch (e: Exception) { null } }
+        .sortedByDescending { it.modifiedAt }
+
+    fun delete(id: String) { file(id)?.delete() }
+
     /** Restores projects from a verified bundle. A clashing id gets a fresh one so nothing is overwritten. */
     fun importAll(projects: List<Project>): Int {
         var n = 0
         projects.forEach { p ->
-            val target = if (file(p.id).exists()) p.copy(id = newId()) else p
-            save(target)
-            n++
+            if (!ProjectId.isValid(p.id)) return@forEach
+            val exists = file(p.id)?.exists() == true
+            val target = if (exists) p.copy(id = newId()) else p
+            if (save(target)) n++
         }
         return n
     }
 
-    fun duplicate(id: String): Project? = load(id)?.let { val c = it.copy(id = newId(), name = it.name + " (copy)", modifiedAt = System.currentTimeMillis()); save(c); c }
+    fun duplicate(id: String): Project? = load(id)?.let {
+        val c = it.copy(id = newId(), name = it.name + " (copy)", modifiedAt = System.currentTimeMillis())
+        if (save(c)) c else null
+    }
 }
 
 data class BrandKit(

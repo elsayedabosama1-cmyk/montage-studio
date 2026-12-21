@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import studio.montage.app.data.BrandKit
 import studio.montage.app.data.ProjectBundle
+import studio.montage.app.data.ProjectId
 import studio.montage.app.data.Providers
 import studio.montage.app.model.Project
 
@@ -63,5 +64,33 @@ class BundleTest {
             assertTrue("no English disclosure for ${p.id}", p.receivesEn.isNotBlank())
         }
         assertEquals(Providers.ALL.size, Providers.ALL.size)
+    }
+
+    // ---- safety of a restored file ----
+
+    @Test fun aProjectIdThatWouldEscapeTheFolderIsRefused() {
+        val bundle = ProjectBundle.build(listOf(Project(id = "../../evil", name = "x")), null, "0.24.4", 1L)
+        assertTrue(ProjectBundle.parse(bundle) is ProjectBundle.Result.Error)
+    }
+
+    @Test fun anIdWithASlashIsRefused() {
+        listOf("../x", "a/b", "a\\b", "", "x".repeat(ProjectId.MAX_LENGTH + 1), "id with space", "id.json")
+            .forEach { assertFalse("should refuse: " + it, ProjectId.isValid(it)) }
+        listOf("a1", "A_b-9", "0123456789abcdef").forEach { assertTrue("should accept: " + it, ProjectId.isValid(it)) }
+    }
+
+    @Test fun aProjectWithNoVideoTrackIsRefused() {
+        val bundle = ProjectBundle.build(listOf(Project(id = "ok1", name = "x", tracks = emptyList())), null, "0.24.4", 1L)
+        assertTrue(ProjectBundle.parse(bundle) is ProjectBundle.Result.Error)
+    }
+
+    @Test fun anOversizedFileIsRefusedBeforeParsing() {
+        assertTrue(ProjectBundle.parse("x".repeat(ProjectBundle.MAX_CHARS + 1)) is ProjectBundle.Result.Error)
+    }
+
+    @Test fun tooManyProjectsAreRefused() {
+        val many = (0..ProjectBundle.MAX_PROJECTS).map { Project(id = "p" + it, name = "n" + it) }
+        val bundle = ProjectBundle.build(many, null, "0.24.4", 1L)
+        assertTrue(ProjectBundle.parse(bundle) is ProjectBundle.Result.Error)
     }
 }
