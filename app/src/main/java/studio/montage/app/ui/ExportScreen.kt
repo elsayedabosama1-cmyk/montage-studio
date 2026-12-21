@@ -41,12 +41,12 @@ import java.io.File
 private data class Quality(val label: String, val shortSide: Int, val auto: Boolean = false)
 
 @Composable
-fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit) {
+fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit, defaultShortSide: Int = 1080, defaultCodec: Codec = Codec.H264) {
     val ctx = LocalContext.current
     val p = vm.project
     var presetId by remember { mutableStateOf<String?>(null) }
-    var quality by remember { mutableStateOf(Quality(Lang.t("تلقائى", "Automatic"), 1080, auto = true)) }
-    var codec by remember { mutableStateOf(Codec.H264) }
+    var quality by remember(defaultShortSide) { mutableStateOf(if (defaultShortSide == 1080) Quality(Lang.t("تلقائى", "Automatic"), 1080, auto = true) else Quality(if (defaultShortSide == 2160) "4K" else "${defaultShortSide}p", defaultShortSide)) }
+    var codec by remember(defaultCodec) { mutableStateOf(defaultCodec) }
     var customMbps by remember { mutableStateOf<Float?>(null) }
 
     val qualities = listOf(
