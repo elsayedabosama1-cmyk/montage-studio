@@ -44,7 +44,8 @@ fun HomeScreen(
     onAudioStudio: () -> Unit,
     onBrand: () -> Unit,
     onSettings: () -> Unit,
-    onDiagnostics: () -> Unit
+    onDiagnostics: () -> Unit,
+    onOpenProjects: () -> Unit
 ) {
     LaunchedEffect(Unit) { vm.refreshProjects() }
     var newName by remember { mutableStateOf("") }
@@ -77,7 +78,7 @@ fun HomeScreen(
                             Text(Lang.t("مساحة الإبداع", "YOUR CREATIVE SPACE"), color = Color(0xFFFFC3B8), style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.weight(1f))
-                        Text("✦  AI", color = MaterialTheme.colorScheme.primary2, style = MaterialTheme.typography.labelLarge)
+                        Text("✦  AI", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
                     }
                     Text(Lang.t("حوّل فكرتك إلى فيديو يستحق المشاهدة", "Turn your idea into a video worth watching"),
                         style = MaterialTheme.typography.headlineMedium, color = Color.White)
@@ -121,7 +122,7 @@ fun HomeScreen(
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(Lang.t("عرض الكل", "VIEW ALL"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.clickable { onOpenEditor() }.padding(8.dp))
+                    modifier = Modifier.clickable { onOpenProjects() }.padding(8.dp))
             }
         }
         if (vm.projects.isEmpty()) {
@@ -181,6 +182,7 @@ private fun WorkspaceCard(glyph: String, title: String, subtitle: String, tint: 
 
 @Composable
 private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Unit) {
+    var confirmDelete by remember(project.id) { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth().clickable { vm.load(project); onOpen() }, shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,9 +199,24 @@ private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Uni
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(Lang.t("نسخ", "Duplicate"), Modifier.weight(1f)) { vm.duplicateProject(project.id) }
-                Btn(Lang.t("حذف", "Delete"), Modifier.weight(1f)) { vm.deleteProject(project.id) }
+                Btn(Lang.t("حذف", "Delete"), Modifier.weight(1f)) { confirmDelete = true }
             }
         }
+    }
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(Lang.t("حذف المشروع؟", "Delete project?")) },
+            text = { Text(Lang.t("سيتم حذف المشروع وبياناته المحفوظة من هذا الجهاز. لا يمكن التراجع عن الحذف.",
+                "This project and its saved data will be deleted from this device. This action cannot be undone.")) },
+            confirmButton = {
+                Btn(Lang.t("حذف نهائي", "Delete permanently"), primary = true) {
+                    vm.deleteProject(project.id)
+                    confirmDelete = false
+                }
+            },
+            dismissButton = { Btn(Lang.t("إلغاء", "Cancel")) { confirmDelete = false } }
+        )
     }
 }
 
