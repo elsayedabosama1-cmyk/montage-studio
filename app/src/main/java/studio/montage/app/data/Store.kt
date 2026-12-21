@@ -9,6 +9,21 @@ import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+
+/**
+ * Best-effort directory metadata sync after a rename. Android filesystems may reject opening
+ * a directory as a FileChannel or may not provide durable directory-fsync semantics.
+ * The file is synced before rename; this extra step is attempted, not a durability guarantee.
+ */
+private fun syncParentDirectory(directory: File) {
+    try {
+        FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
+    } catch (_: Exception) {
+        // Unsupported on some Android/filesystem combinations; keep the completed file move.
+    }
+}
 
 /**
  * A project id becomes a file name, and an id can arrive from a backup file written by someone else.
@@ -60,6 +75,7 @@ class ProjectStore(ctx: Context) {
                 // No REPLACE_EXISTING: a concurrent/existing project is preserved.
                 Files.move(tempPath, target.toPath())
             }
+            syncParentDirectory(dir)
             true
         } catch (e: Exception) {
             false
@@ -153,7 +169,35 @@ class BrandStore(ctx: Context) {
         set(v) { sp.edit().putInt("page", v).apply() }
     private val f get() = File(dir, if (index == 0) "brand.json" else "brand_$index.json")
     fun load(): BrandKit = try { BrandKit.fromJson(JSONObject(f.readText())) } catch (e: Exception) { BrandKit() }
-    fun save(b: BrandKit) { f.writeText(b.toJson().toString()) }
+
+    /**
+     * Replace the brand kit through a unique same-directory temporary file. The previous file is
+     * never deleted before the move; a failed write/move therefore leaves it intact.
+     */
+    @Synchronized fun save(b: BrandKit): Boolean {
+        val target = f
+        var temp: File? = null
+        return try {
+            val tempPath = Files.createTempFile(dir.toPath(), ".\${target.name}-", ".tmp")
+            temp = tempPath.toFile()
+            FileOutputStream(temp).use { stream ->
+                stream.write(b.toJson().toString().toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
+            try {
+                Files.move(tempPath, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                // Same-directory fallback; do not remove the old file first.
+                Files.move(tempPath, target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            syncParentDirectory(dir)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            temp?.delete()
+        }
+    }
     companion object { val PAGES = listOf("بتوقيت المحلة", "By the Way", "مرصد الاقتصادية") }
 }
 
