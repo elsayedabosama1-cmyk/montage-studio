@@ -35,46 +35,8 @@ jobs:
       - name: Unit tests and test APK
         run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 
-      - name: Restore the release keystore from secrets
-        env:
-          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
-          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
-
-      - name: Build the signed release APK
-        env:
-          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
-          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
-          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
-        run: bash ./gradlew :app:assembleRelease --no-daemon
-
-      - name: The release APK must be signed with the production key
-        run: |
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/certs.txt"
-          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "::error::APK is debug-signed"; exit 1; fi
-
-      - name: Report the release APK
-        run: |
-          APK=app/build/outputs/apk/release/app-release.apk
-          {
-            echo "### Release APK"
-            echo ""
-            echo "- Size: $(stat -c%s "$APK") bytes"
-            echo "- APK SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
-            echo ""
-            echo '```'
-            grep -E 'Signer #1 certificate (DN|SHA-256)' "$RUNNER_TEMP/certs.txt" || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
+      # التوقيع والتحقق منه بقوا في الـjobs اللي بتوقّع فعلاً (artifact / publish / handoff)،
+      # ودي الوحيدة اللي عندها access على أسرار environment release-signing.
   # النشر الإنتاجي: job منفصل، مستحيل يشتغل لوحده.
   # لازم: تشغيل يدوي (workflow_dispatch) + فرع master + كتابة yes في خانة publish.
   publish:
