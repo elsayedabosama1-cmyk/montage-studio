@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.fillMaxSize().padding(innerPadding)) {
                             when (route) {
                                 Route.Home -> HomeScreen(vm,
-                                    onOpenEditor = { route = Route.Editor },
+                                    onOpenEditor = { editorStartTab = 0; route = Route.Editor },
                                     onFastEdit = { route = Route.FastEdit },
                                     onScript = { route = Route.Script },
                                     onAudioStudio = { route = Route.AudioStudio },
@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
                                     onExport = { route = Route.Export })
                                 Route.FastEdit -> FastEditScreen(vm,
                                     onBack = { route = Route.Home },
-                                    onDone = { route = Route.Editor })
+                                    onDone = { editorStartTab = 0; route = Route.Editor })
                                 Route.Script -> ScriptScreen(vm,
                                     onBack = { route = Route.Home },
                                     onDone = { route = Route.Editor })
