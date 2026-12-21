@@ -23,15 +23,13 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 42
-        versionName = "0.24.5"
+        versionCode = 43
+        versionName = "0.24.6"
     }
 
     signingConfigs {
-        // Fixed key for TEST builds only, so a newer test APK installs over an older one and keeps projects.
-        getByName("debug") {
-            storeFile = file("test-signing.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
-        }
+        // Test builds use the standard Android debug key: the one the machine or the CI runner already
+        // has. No keystore and no password are kept in this repository.
         if (hasEnvSigning) {
             create("release") {
                 storeFile = file(envStorePath!!)

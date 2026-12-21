@@ -23,16 +23,9 @@ object ProjectId {
 /** Projects are stored as one JSON file each in app-private storage. Writes are atomic (temp file + rename). */
 class ProjectStore(ctx: Context) {
     private val dir = File(ctx.filesDir, "projects").apply { mkdirs() }
-    private val rootPath: String = try { dir.canonicalPath } catch (e: Exception) { dir.absolutePath }
 
     /** The file for an id, or null when the id is unsafe or the path would leave the projects folder. */
-    private fun file(id: String): File? {
-        if (!ProjectId.isValid(id)) return null
-        val f = File(dir, "$id.json")
-        val canonical = try { f.canonicalPath } catch (e: Exception) { return null }
-        val parent = File(canonical).parentFile?.canonicalPath ?: return null
-        return if (parent == rootPath) f else null
-    }
+    private fun file(id: String): File? = ProjectPaths.resolve(dir, id)
 
     /** True when the project was written. A refused id writes nothing at all. */
     @Synchronized fun save(p: Project): Boolean {
@@ -63,16 +56,30 @@ class ProjectStore(ctx: Context) {
 
     fun delete(id: String) { file(id)?.delete() }
 
-    /** Restores projects from a verified bundle. A clashing id gets a fresh one so nothing is overwritten. */
+    /**
+     * Restores projects from a verified bundle. Nothing is ever overwritten: a clashing id gets a fresh
+     * one, and [saveNew] refuses again at write time in case the folder changed in between.
+     */
     fun importAll(projects: List<Project>): Int {
         var n = 0
         projects.forEach { p ->
             if (!ProjectId.isValid(p.id)) return@forEach
-            val exists = file(p.id)?.exists() == true
-            val target = if (exists) p.copy(id = newId()) else p
-            if (save(target)) n++
+            var candidate = p
+            var guard = 0
+            while (file(candidate.id)?.exists() == true && guard < 50) {
+                candidate = candidate.copy(id = newId())
+                guard++
+            }
+            if (saveNew(candidate)) n++
         }
         return n
+    }
+
+    /** Writes a project only when no file exists for its id. Used by restore, never by autosave. */
+    @Synchronized fun saveNew(p: Project): Boolean {
+        val target = file(p.id) ?: return false
+        if (target.exists()) return false
+        return save(p)
     }
 
     fun duplicate(id: String): Project? = load(id)?.let {
