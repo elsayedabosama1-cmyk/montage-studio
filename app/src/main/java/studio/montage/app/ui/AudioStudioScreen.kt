@@ -25,23 +25,23 @@ import androidx.compose.ui.unit.dp
 fun AudioStudioScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenEditor: () -> Unit, onOpenAi: () -> Unit) {
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
-            if (vm.projects.isEmpty() && vm.project.main.clips.isEmpty()) vm.newProject(Lang.t("مشروع صوتي", "Audio project"))
+            if (vm.project.main.clips.isEmpty()) vm.newProject(Lang.t("مشروع صوتي", "Audio project"))
             vm.importMedia(uris)
             onOpenEditor()
         }
     }
-    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())
         .padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(Lang.t("استوديو الصوت", "Audio Studio"), color = OnDark, style = MaterialTheme.typography.headlineMedium)
-                Text(Lang.t("أضف الموسيقى والصوت إلى مشروعك", "Build the sound layer of your video"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text(Lang.t("استوديو الصوت", "Audio Studio"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
+                Text(Lang.t("أضف الموسيقى والصوت إلى مشروعك", "Build the sound layer of your video"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             Btn(Lang.t("رجوع", "Back")) { onBack() }
         }
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Surface1)) {
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("♫", color = Accent2, style = MaterialTheme.typography.headlineLarge)
+                Text("♫", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.headlineLarge)
                 Text(Lang.t("الموسيقى والمؤثرات", "Music & sound effects"), color = OnDark, style = MaterialTheme.typography.titleLarge)
                 Text(Lang.t("استورد ملفات صوتية من جهازك. ستضاف إلى مسار الصوت في المشروع ويمكنك ضبط موضعها ومستواها داخل المحرر.",
                     "Import audio files from your device. They are added to the project's audio track, where you can adjust timing and levels in the editor."),
@@ -53,7 +53,7 @@ fun AudioStudioScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenEditor: () 
         }
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Surface1)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("✦", color = Accent, style = MaterialTheme.typography.headlineLarge)
+                Text("✦", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)
                 Text(Lang.t("التعليق الصوتي", "Voice-over"), color = OnDark, style = MaterialTheme.typography.titleLarge)
                 Text(Lang.t("أنشئ تعليقًا صوتيًا من السيناريو، وراجع المشاهد والصوت قبل بدء الإنتاج. تتوفر أصوات الجهاز وخدمات خارجية حسب إعداداتك.",
                     "Generate narration from a script. Review scenes and voice settings before production. Device voices and external providers are available depending on your setup."),
