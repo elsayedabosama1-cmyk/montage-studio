@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.isSystemInDarkTheme
 import studio.montage.app.data.SettingsStore
+import studio.montage.app.media.Codec
 import studio.montage.app.ui.CrashLog
 import studio.montage.app.ui.*
 
@@ -105,6 +106,10 @@ class MainActivity : ComponentActivity() {
                                             selected = route == destination,
                                             onClick = {
                                                 if (route == Route.Editor) { vm.saveNow(); vm.refreshProjects() }
+                                                if (destination == Route.Editor && vm.project.main.clips.isEmpty()) {
+                                                    val recent = vm.projects.firstOrNull()
+                                                    if (recent != null) vm.load(recent) else vm.newProject(Lang.t("مشروع جديد", "New project"))
+                                                }
                                                 route = destination
                                             },
                                             icon = { Text(glyph, style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
@@ -148,7 +153,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenAi = { route = Route.Script }
                                 )
                                 Route.Brand -> BrandScreen(vm, onBack = { route = Route.Home })
-                                Route.Export -> ExportScreen(vm, onBack = { route = Route.Editor })
+                                Route.Export -> ExportScreen(vm, onBack = { route = Route.Editor }, defaultShortSide = settings.shortSide, defaultCodec = if (settings.codec == "H265") Codec.H265 else Codec.H264)
                                 Route.Settings -> SettingsScreen(settings, onChange = { settings = it },
                                     onBack = { route = Route.Home }, onDiagnostics = { route = Route.Diagnostics },
                                     onOpen = { route = it })
