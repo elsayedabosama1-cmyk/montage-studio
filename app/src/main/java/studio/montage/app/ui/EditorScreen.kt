@@ -42,9 +42,19 @@ private val tabsAr = listOf("وسائط", "نص", "ملصقات", "ألوان", 
 private val tabsEn = listOf("Media", "Text", "Stickers", "Colour", "Audio", "Smart")
 
 @Composable
-fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit, initialTab: Int = 0) {
+fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) {
     val p = vm.project
-    var tab by remember(initialTab) { mutableStateOf(initialTab.coerceIn(0, 5)) }
+    // The debounced autosave waits 600 ms. If the app is backgrounded and the process is killed before
+    // that fires, the last edit is lost, so write once when the editor leaves the foreground.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.saveNow()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var tab by remember { mutableStateOf(0) }
     // Keep the mobile preview large on first open; the timeline remains one tap away.
     var showTimeline by remember { mutableStateOf(false) }
     var showQuickControls by remember { mutableStateOf(false) }

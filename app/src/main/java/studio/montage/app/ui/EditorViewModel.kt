@@ -126,8 +126,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         saveJob = viewModelScope.launch {
             delay(600)
             if (project.id in deletedIds) return@launch
-            store.save(project)
-            projects = store.list()
+            // Writing the JSON and re-reading the project folder both touch the disk: keep them off the UI thread.
+            val snapshot = project
+            val fresh = withContext(Dispatchers.IO) {
+                store.save(snapshot)
+                store.list()
+            }
+            projects = fresh
         }
     }
     fun undo() {
@@ -513,6 +518,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val dir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "exports").apply { mkdirs() }
         val out = File(dir, fileName)
         exportProgress = 0; exportError = null; exportPath = null
+        // A full disk fails the encoder minutes in, after the user waited. Check before starting.
+        val estimateBytes = (((opt.bitrate(project.aspect) / 1_000_000f) + 0.192f) * (project.durationMs / 1000f) / 8f
+            * 1024f * 1024f * 1.2f).toLong()
+        val freeBytes = dir.usableSpace
+        if (freeBytes in 1 until estimateBytes) {
+            exportError = Lang.t(
+                "المساحة مش كافية للتصدير. محتاج حوالي ${estimateBytes / (1024 * 1024)} ميجا فاضية، والمتاح ${freeBytes / (1024 * 1024)}.",
+                "Not enough free space to export. About ${estimateBytes / (1024 * 1024)} MB is needed and ${freeBytes / (1024 * 1024)} MB is free.")
+            return
+        }
         // the automatic watermark switch now really applies: if it is on and the project has none,
         // the brand logo is baked into this export and the project records it
         if (brand.autoWatermark && brand.logoUri != null && project.watermarkUri == null) {

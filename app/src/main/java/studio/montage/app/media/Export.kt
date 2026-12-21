@@ -313,7 +313,33 @@ class ExportJob(private val ctx: Context, private val project: Project, private 
     private var finished = false
 
     fun start() {
-        val (comp, tmp) = try { Exporter.build(ctx, project, opt) } catch (e: Exception) { onDone(Result.failure(e)); return }
+        // Building the composition probes every clip with MediaMetadataRetriever and decodes first frames.
+        // On the UI thread that froze the screen for as long as the project is long, so it runs off it and
+        // the Transformer itself is still created and driven on the main looper.
+        Thread({
+            var comp: Composition? = null
+            var tmp: List<File> = emptyList()
+            var failure: Exception? = null
+            try {
+                val built = Exporter.build(ctx, project, opt)
+                comp = built.first
+                tmp = built.second
+            } catch (e: Exception) {
+                failure = e
+            }
+            handler.post {
+                val builtComp = comp
+                if (builtComp == null) {
+                    if (!finished) onDone(Result.failure(failure ?: IllegalStateException("export build failed")))
+                    return@post
+                }
+                begin(builtComp, tmp)
+            }
+        }, "montage-export-build").start()
+    }
+
+    private fun begin(comp: Composition, tmp: List<File>) {
+        if (finished) { tmp.forEach { it.delete() }; return }
         temps = tmp
         out.parentFile?.mkdirs(); if (out.exists()) out.delete()
         val enc = DefaultEncoderFactory.Builder(ctx).setRequestedVideoEncoderSettings(
