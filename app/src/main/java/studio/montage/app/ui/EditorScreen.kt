@@ -42,9 +42,9 @@ private val tabsAr = listOf("وسائط", "نص", "ملصقات", "ألوان", 
 private val tabsEn = listOf("Media", "Text", "Stickers", "Colour", "Audio", "Smart")
 
 @Composable
-fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit) {
+fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit, initialTab: Int = 0) {
     val p = vm.project
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember(initialTab) { mutableStateOf(initialTab.coerceIn(0, 5)) }
     // Keep the mobile preview large on first open; the timeline remains one tap away.
     var showTimeline by remember { mutableStateOf(false) }
     var showQuickControls by remember { mutableStateOf(false) }
