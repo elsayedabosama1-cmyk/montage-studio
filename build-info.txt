@@ -1,0 +1,6 @@
+versionName=0.24.0
+versionCode=37
+size=4540421
+sha256=a9b044974feae9cbdab895dbbf81331c94f58ca2078f370f83fce4aa1fb2a232
+source_ref=fix/0.24.0
+source_sha=1f6b66db8c1e7296a97bca95fea42065b9a8bb5f
