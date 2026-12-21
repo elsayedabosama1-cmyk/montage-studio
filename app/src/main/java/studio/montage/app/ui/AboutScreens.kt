@@ -314,43 +314,107 @@ fun FaqScreen(onBack: () -> Unit) {
 // ---------------------------------------------------------------- Legal
 
 @Composable
-fun LegalScreen(onBack: () -> Unit) {
+fun PrivacyScreen(onBack: () -> Unit) {
     var linkFailed by remember { mutableStateOf(false) }
-    Frame(Lang.t("قانونى", "Legal"), onBack) {
+    Frame(Lang.t("سياسة الخصوصية", "Privacy policy"), onBack) {
+        Text(Lang.t("آخر تحديث: ٢١ ديسمبر ٢٠٢٦ · معرّف الحزمة studio.montage.app",
+            "Last updated: 21 December 2026 · package studio.montage.app"),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
+
+        SectionTitle(Lang.t("الملخص", "Summary"))
+        Text(Lang.t("مونتاج محرر فيديو بيعمل على جهازك. التحرير والمعاينة والتصدير كلهم محليين. الإنترنت بيستخدم فى حاجتين بس: مسار «من نص» لو إنت اللى فعّلته بمفاتيحك، وفحص التحديث اللي بيقرا ملف عام.",
+            "Montage is a video editor that runs on your device. Editing, preview and export are local. The network is used for two things only: the optional from-script path when you enable it with your own keys, and the update check that reads one public file."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("مفيش جمع بيانات", "Nothing is collected"))
+        Text(Lang.t("مفيش تحليلات ولا تقارير أعطال ولا معرّفات إعلانية ولا تتبّع، ومفيش بيع أو مشاركة لأى بيانات مع أى طرف. مفيش رفع لأى فيديو أو صوت أو مشروع.",
+            "No analytics, no crash reports, no advertising identifiers, no tracking, and no selling or sharing of any data with anyone. No video, audio or project is ever uploaded."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("اللى بيتخزن على جهازك", "What is stored on your device"))
+        Text(Lang.t("المشاريع (ملف JSON لكل مشروع، بكتابة ذرّية)، سجل انهيار محلى بيتقرا جوه التطبيق بس، ومفاتيح الخدمات اللي تدخلها بنفسك.",
+            "Projects (one JSON file each, written atomically), a local crash log read only inside the app, and the service keys you enter yourself."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("الإنترنت: إمتى وليه", "Network: when and why"))
+        Text(Lang.t("١) فحص التحديث: طلب GET لملف عام فيه آخر إصدار لكل تطبيق، بدون أى بيانات عنك وبدون معرّف جهاز.\n" +
+            "٢) مسار «من نص» الاختيارى: بيبعت النص أو وصف الصورة للخدمة اللي إنت فعّلتها بمفتاحك (Azure أو Edge للصوت، Cloudflare أو Replicate أو Pollinations للصورة). لو مفيش مفاتيح، مفيش إرسال.",
+            "1) Update check: a GET for one public file listing the newest version of each app, with no data about you and no device identifier.\n" +
+            "2) The optional from-script path sends the narration text or image description to the service you enabled with your own key (Azure or Edge for voice; Cloudflare, Replicate or Pollinations for images). No keys, nothing sent."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("المفاتيح", "Keys"))
+        Text(Lang.t("مفاتيح Azure وReplicate وCloudflare بتتخزن مشفّرة على الجهاز (EncryptedSharedPreferences). مفيش مفتاح مضمّن فى التطبيق ولا فى المستودع.",
+            "Azure, Replicate and Cloudflare keys are stored encrypted on the device (EncryptedSharedPreferences). No key is built into the app or the repository."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("الأذونات", "Permissions"))
+        Text(Lang.t("الإنترنت: فحص التحديث والخدمات الاختيارية. قراءة الفيديو والصور والصوت: للتحرير. الميكروفون: الإملاء بالصوت بس، وبيتوقف لما تسيبه. الإشعارات والخدمة الأمامية: إكمال الإنتاج فى الخلفية. مفيش صلاحية موقع ولا جهات اتصال.",
+            "Internet: the update check and the optional services. Reading video, images and audio: for editing. Microphone: dictation only, and it stops when you leave it. Notifications and the foreground service: to finish production in the background. No location or contacts permission."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("النسخ الاحتياطى والحذف", "Backup and deletion"))
+        Text(Lang.t("النسخ الاحتياطى معطّل، فمشاريعك ومفاتيحك مش بتطلع لنسخة سحابية. حذف بيانات التطبيق من إعدادات أندرويد يمسح كل حاجة نهائيًا، والملفات المصدّرة تفضل فى معرضك أو مجلد التصدير حسب اختيارك.",
+            "Backup is off, so your projects and keys never reach a cloud copy. Clearing the app's data in Android settings erases everything permanently; exported files stay in your gallery or export folder as you chose."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        SectionTitle(Lang.t("الأطفال والتغييرات", "Children and changes"))
+        Text(Lang.t("التطبيق أداة شخصية لصاحبه، مش موجّه للأطفال، ومش بيجمع أى بيانات عن أى مستخدم. أى تغيير فى السياسة بيظهر فى الشاشة دى ومعاه تاريخه.",
+            "The app is a personal tool for its owner, not aimed at children, and collects no data about any user. Any change to this policy appears on this screen with its date."),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark)
+
+        if (PRIVACY_URL.isNotBlank()) {
+            LinkRow(Lang.t("نفس السياسة منشورة على الموقع", "The same policy published on the site"), PRIVACY_URL) { linkFailed = true }
+        }
+        if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح اللينك ده.", "No app on this device can open that link."))
+    }
+}
+
+@Composable
+fun TermsScreen(onBack: () -> Unit) {
+    var linkFailed by remember { mutableStateOf(false) }
+    Frame(Lang.t("الحقوق والشروط", "Rights and terms"), onBack) {
         SectionTitle(Lang.t("الاستخدام والمسؤولية", "Use and responsibility"))
         Text(
             Lang.t(
                 "مونتاج للاستخدام الشخصى، مجانى ومن غير إعلانات.\n" +
                 "إنت المسؤول عن الفيديوهات والصور والنصوص اللي بتدخلها وعن اللي بتعمله بيها.\n" +
-                "التطبيق مش تابع لأى جهة خارجية، والخدمات الاختيارية اللي بتفعّلها بمفاتيحك (أصوات أو صور أو فيديو) مسؤوليتها على مزوّدها.\n" +
+                "التطبيق مش تابع لأى جهة خارجية، والخدمات الاختيارية اللي بتفعّلها بمفاتيحك مسؤوليتها على مزوّدها.\n" +
                 "مفيش ضمان: التطبيق كما هو، واحتفظ بنسخة من ملفاتك المهمة قبل التصدير.\n" +
-                "لو حصلت مشكلة، اكتبها في صفحة الدعم ومعاها الإصدار ونسخة أندرويد.",
+                "لو حصلت مشكلة، اكتبها فى صفحة الدعم ومعاها الإصدار ونسخة أندرويد.",
                 "Montage is for personal use, free and without ads.\n" +
                 "You are responsible for the video, images and text you bring in and for what you make with them.\n" +
-                "The app is not affiliated with any outside party; the optional services you enable with your own keys (voice, images, video) are their providers' responsibility.\n" +
+                "The app is not affiliated with any outside party; the optional services you enable with your own keys are their providers' responsibility.\n" +
                 "No warranty: the app is provided as is, and keep a copy of important files before exporting.\n" +
                 "If something goes wrong, write it on the support page with the app version and Android version."
             ),
             style = MaterialTheme.typography.bodyMedium, color = OnDark
         )
-
-        SectionTitle(Lang.t("الخصوصية", "Privacy"))
-        Text(Lang.t("مفيش جمع بيانات ولا تتبّع ولا إعلانات. المشاريع والمفاتيح على جهازك، والنسخ الاحتياطى معطّل.",
-            "No data collection, no tracking, no ads. Projects and keys stay on your device, and backup is off."),
-            style = MaterialTheme.typography.labelSmall, color = Muted)
-
-        if (PRIVACY_URL.isBlank()) {
-            Text(Lang.t("صفحة سياسة الخصوصية المنشورة: اللينك بيتحدد من المالك وقت النشر.",
-                "Published privacy policy page: the owner sets the link at publish time."),
-                style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 6.dp))
-        } else {
-            LinkRow(Lang.t("افتح سياسة الخصوصية", "Open the privacy policy"), PRIVACY_URL) { linkFailed = true }
-        }
-
         SectionTitle(Lang.t("التراخيص", "Licences"))
         Text(Lang.t("Kotlin وJetpack Compose وMedia3 (Apache 2.0). من غير FFmpeg، فمفيش ترخيص GPL جواه.",
             "Kotlin, Jetpack Compose and Media3 (Apache 2.0). No FFmpeg, so no GPL component is included."),
             style = MaterialTheme.typography.labelSmall, color = OnDark)
+        LinkRow(Lang.t("صفحة الدعم", "Support page"), "$SOURCE_URL/issues") { linkFailed = true }
         if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح اللينك ده.", "No app on this device can open that link."))
+    }
+}
+
+@Composable
+fun LegalScreen(onBack: () -> Unit, onOpen: (studio.montage.app.Route) -> Unit = {}) {
+    Frame(Lang.t("قانونى", "Legal"), onBack) {
+        SectionTitle(Lang.t("المستندات", "Documents"))
+        Text(Lang.t("المستندين جوه التطبيق وبيقراوه من غير إنترنت، ونفس النص منشور على موقع السياسات.",
+            "Both documents live inside the app and read offline; the same text is published on the policy site."),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
+        Btn(Lang.t("سياسة الخصوصية", "Privacy policy"), Modifier.fillMaxWidth(), primary = true) {
+            onOpen(studio.montage.app.Route.Privacy)
+        }
+        Btn(Lang.t("الحقوق والشروط", "Rights and terms"), Modifier.fillMaxWidth()) {
+            onOpen(studio.montage.app.Route.Terms)
+        }
+        SectionTitle(Lang.t("الخصوصية فى سطر", "Privacy in one line"))
+        Text(Lang.t("مفيش جمع بيانات ولا تتبّع ولا إعلانات. المشاريع والمفاتيح على جهازك، والنسخ الاحتياطى معطّل.",
+            "No data collection, no tracking, no ads. Projects and keys stay on your device, and backup is off."),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
     }
 }
