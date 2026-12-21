@@ -23,8 +23,8 @@ android {
         applicationId = "studio.montage.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 38
-        versionName = "0.24.1"
+        versionCode = 39
+        versionName = "0.24.2"
     }
 
     signingConfigs {
