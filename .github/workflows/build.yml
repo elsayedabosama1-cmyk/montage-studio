@@ -4,6 +4,12 @@ on:
     branches: [master, 'merge/**']
     paths-ignore: ['**.md']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'اكتب yes عشان تنشر نسخة إنتاجية. أي حاجة تانية = بناء واختبار بس.'
+        required: false
+        default: 'no'
+        type: string
 
 permissions:
   contents: write
@@ -13,6 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # البناء والاختبار: بيشتغل آليًا على كل دفع، ومش بينشر أي حاجة.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -67,8 +74,51 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # النشر الإنتاجي: job منفصل، مستحيل يشتغل لوحده.
+  # لازم: تشغيل يدوي (workflow_dispatch) + فرع master + كتابة yes في خانة publish.
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore the release keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
+          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
+
+      - name: Unit tests and test APK
+        run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+
+      - name: Build the signed release APK
+        env:
+          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
+          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
+          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
+        run: bash ./gradlew :app:assembleRelease --no-daemon
+
+      - name: The release APK must be signed with the production key
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "::error::APK is debug-signed"; exit 1; fi
+
       - name: Publish the signed release APK
-        if: github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -80,16 +130,59 @@ jobs:
           if ! gh release view montage-apk >/dev/null 2>&1; then
             gh release create montage-apk --title "Montage Studio (APK)" --notes "نزّل $OUT وثبّته على الموبايل." --prerelease
           fi
-          # ملف واحد بس: بنشيل الأصل القديم قبل ما نرفع الجديد.
           gh release view montage-apk --json assets --jq '.assets[].name' | while read -r a; do
             if [ -n "$a" ]; then gh release delete-asset montage-apk "$a" --yes; fi
           done
           gh release upload montage-apk "$OUT"
 
-      # Hand-off build: a signed release APK built from a branch, so the owner can install and test
-      # it without waiting for a master release. Manual dispatch only, and never from master.
+      - name: Publish latest test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk montage-studio-debug.apk
+          if gh release view ci-debug-latest >/dev/null 2>&1; then
+            gh release upload ci-debug-latest montage-studio-debug.apk --clobber
+          else
+            gh release create ci-debug-latest montage-studio-debug.apk \
+              --title "Montage Studio CI Debug APK" \
+              --notes "Latest automated debug build. Package: studio.montage.app.debug. This is a test build, not the signed production APK." \
+              --prerelease
+          fi
+
+  # بناء فرع للتجربة اليدوية: تشغيل يدوي + yes، ومن غير master.
+  handoff:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && inputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore the release keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
+          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed release APK
+        env:
+          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
+          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
+          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
+        run: bash ./gradlew :app:assembleRelease --no-daemon
+
       - name: Publish this branch build for hand-off
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,20 +202,3 @@ jobs:
               --prerelease
           fi
           gh release upload ci-branch-signed "$OUT"
-
-      # The account's Actions artifact storage quota is exhausted.
-      # Keep one replaceable debug APK in a separate private-repository prerelease.
-      - name: Publish latest test APK
-        if: github.ref == 'refs/heads/master'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk montage-studio-debug.apk
-          if gh release view ci-debug-latest >/dev/null 2>&1; then
-            gh release upload ci-debug-latest montage-studio-debug.apk --clobber
-          else
-            gh release create ci-debug-latest montage-studio-debug.apk \
-              --title "Montage Studio CI Debug APK" \
-              --notes "Latest automated debug build. Package: studio.montage.app.debug. This is a test build, not the signed production APK." \
-              --prerelease
-          fi

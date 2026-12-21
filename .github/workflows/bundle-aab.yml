@@ -7,12 +7,15 @@ name: build-aab
 # (ملف واحد بس مسموح هناك)، فأي AAB يتحط هناك هيتمسح في البناء اللي بعده.
 # مفيش أي تعديل على بناء الـAPK ولا على إصداره.
 
+# مفيش تشغيل تلقائي: البناء التلقائي بيبني ويختبر بس، والنشر بيحصل بتشغيل يدوي صريح.
 on:
-  workflow_run:
-    workflows: ["build-apk"]
-    types: [completed]
-    branches: [master]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'اكتب yes عشان تنشر الـAAB. أي حاجة تانية = بناء بس.'
+        required: false
+        default: 'no'
+        type: string
 
 permissions:
   contents: write
@@ -23,13 +26,13 @@ concurrency:
 
 jobs:
   bundle:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
