@@ -99,6 +99,11 @@ jobs:
         run: |
           VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          # Prevent dispatching the stale master branch from publishing an older app build.
+          if [ -z "$VC" ] || [ "$VC" -lt 43 ]; then
+            echo "::error::Refusing to publish versionCode below 43; update master to the reviewed release source first."
+            exit 1
+          fi
           OUT="montage-studio-${VN}-${VC}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT"
           {
@@ -110,10 +115,13 @@ jobs:
           if ! gh release view montage-apk >/dev/null 2>&1; then
             gh release create montage-apk --title "Montage Studio (APK)" --notes "نزّل $OUT وثبّته على الموبايل." --prerelease
           fi
-          gh release view montage-apk --json assets --jq '.assets[].name' | while read -r a; do
-            if [ -n "$a" ]; then gh release delete-asset montage-apk "$a" --yes; fi
-          done
+          # Upload and verify the new asset before removing older assets.
           gh release upload montage-apk "$OUT"
+          gh release view montage-apk --json assets --jq '.assets[].name' | while read -r a; do
+            if [ -n "$a" ] && [ "$a" != "$OUT" ]; then
+              gh release delete-asset montage-apk "$a" --yes
+            fi
+          done
 
   # بناء فرع للتجربة اليدوية: تشغيل يدوي + كتابة yes، ومن غير master.
   # التوقيع هنا فقط، ومش بيشتغل على أي دفع تلقائي.
