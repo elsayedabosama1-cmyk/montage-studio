@@ -316,19 +316,28 @@ fun FaqScreen(onBack: () -> Unit) {
 @Composable
 fun LegalScreen(onBack: () -> Unit) {
     var linkFailed by remember { mutableStateOf(false) }
-    Frame(Lang.t("قانونى وخصوصية", "Legal and privacy"), onBack) {
-        SectionTitle(Lang.t("الاستخدام", "Use"))
-        Text(Lang.t("التطبيق للاستخدام الشخصى لصاحبه. مفيش حسابات ولا اشتراكات ولا شراء جوه التطبيق.",
-            "The app is for its owner's personal use. There are no accounts, no subscriptions and no purchases inside the app."),
-            style = MaterialTheme.typography.labelSmall, color = OnDark)
+    Frame(Lang.t("قانونى", "Legal"), onBack) {
+        SectionTitle(Lang.t("الاستخدام والمسؤولية", "Use and responsibility"))
+        Text(
+            Lang.t(
+                "مونتاج للاستخدام الشخصى، مجانى ومن غير إعلانات.\n" +
+                "إنت المسؤول عن الفيديوهات والصور والنصوص اللي بتدخلها وعن اللي بتعمله بيها.\n" +
+                "التطبيق مش تابع لأى جهة خارجية، والخدمات الاختيارية اللي بتفعّلها بمفاتيحك (أصوات أو صور أو فيديو) مسؤوليتها على مزوّدها.\n" +
+                "مفيش ضمان: التطبيق كما هو، واحتفظ بنسخة من ملفاتك المهمة قبل التصدير.\n" +
+                "لو حصلت مشكلة، اكتبها في صفحة الدعم ومعاها الإصدار ونسخة أندرويد.",
+                "Montage is for personal use, free and without ads.\n" +
+                "You are responsible for the video, images and text you bring in and for what you make with them.\n" +
+                "The app is not affiliated with any outside party; the optional services you enable with your own keys (voice, images, video) are their providers' responsibility.\n" +
+                "No warranty: the app is provided as is, and keep a copy of important files before exporting.\n" +
+                "If something goes wrong, write it on the support page with the app version and Android version."
+            ),
+            style = MaterialTheme.typography.bodyMedium, color = OnDark
+        )
 
         SectionTitle(Lang.t("الخصوصية", "Privacy"))
-        Text(Lang.t("مفيش جمع بيانات: لا تحليلات، لا تتبّع، لا معرّفات إعلانية. المشاريع والمفاتيح على الجهاز، والنسخ الاحتياطى معطّل.",
-            "No data collection: no analytics, no tracking, no advertising identifiers. Projects and keys stay on the device, and backup is off."),
-            style = MaterialTheme.typography.labelSmall, color = OnDark)
-        Text(Lang.t("الشبكة بتتستخدم فى مسار «من نص» بمفاتيحك، وفى فحص التحديث اللي بيقرأ ملف عام.",
-            "The network is used by the optional from-script path with your own keys, and by the update check that reads one public file."),
-            style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 4.dp))
+        Text(Lang.t("مفيش جمع بيانات ولا تتبّع ولا إعلانات. المشاريع والمفاتيح على جهازك، والنسخ الاحتياطى معطّل.",
+            "No data collection, no tracking, no ads. Projects and keys stay on your device, and backup is off."),
+            style = MaterialTheme.typography.labelSmall, color = Muted)
 
         if (PRIVACY_URL.isBlank()) {
             Text(Lang.t("صفحة سياسة الخصوصية المنشورة: اللينك بيتحدد من المالك وقت النشر.",
@@ -339,14 +348,9 @@ fun LegalScreen(onBack: () -> Unit) {
         }
 
         SectionTitle(Lang.t("التراخيص", "Licences"))
-        Text(Lang.t("Kotlin وJetpack Compose وMedia3 (Apache 2.0). التطبيق من غير FFmpeg، فمفيش ترخيص GPL جواه.",
-            "Kotlin, Jetpack Compose and Media3 (Apache 2.0). The app ships without FFmpeg, so no GPL component is included."),
+        Text(Lang.t("Kotlin وJetpack Compose وMedia3 (Apache 2.0). من غير FFmpeg، فمفيش ترخيص GPL جواه.",
+            "Kotlin, Jetpack Compose and Media3 (Apache 2.0). No FFmpeg, so no GPL component is included."),
             style = MaterialTheme.typography.labelSmall, color = OnDark)
-
-        SectionTitle(Lang.t("بدون ضمان", "No warranty"))
-        Text(Lang.t("التطبيق بيتقدّم كما هو. احتفظ بنسخة من الملفات المهمة قبل التصدير.",
-            "The app is provided as is. Keep a copy of important files before exporting."),
-            style = MaterialTheme.typography.labelSmall, color = Muted)
         if (linkFailed) Hint(Lang.t("مفيش تطبيق على الجهاز بيفتح اللينك ده.", "No app on this device can open that link."))
     }
 }
