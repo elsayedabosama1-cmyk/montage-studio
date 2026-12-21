@@ -50,7 +50,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () 
             }
         }
         SettingsCard(Lang.t("إعدادات التصدير", "Export defaults"), Lang.t("قيم افتراضية قابلة للتغيير قبل كل تصدير", "Defaults can still be changed before every export")) {
-            Text(Lang.t("الدقة", "Resolution"), color = OnDark, style = MaterialTheme.typography.labelMedium)
+            Text(Lang.t("الدقة", "Resolution"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(480, 720, 1080, 2160).forEach { r ->
                     Chip(if (r == 2160) "4K" else "${r}p", settings.shortSide == r) {
@@ -58,7 +58,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () 
                     }
                 }
             }
-            Text(Lang.t("الترميز", "Codec"), color = OnDark, style = MaterialTheme.typography.labelMedium)
+            Text(Lang.t("الترميز", "Codec"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("H.264", settings.codec == "H264") { onChange(settings.copy(codec = "H264")) }
                 Chip("H.265", settings.codec == "H265") { onChange(settings.copy(codec = "H265")) }
@@ -71,13 +71,13 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () 
             Text(Lang.t(
                 "المونتاج الأساسي وحفظ المشاريع يتمان على الجهاز. بعض ميزات الذكاء الاصطناعي قد ترسل النصوص أو الصور إلى مزودي الخدمة الخارجيين الذين تختار استخدامهم. راجع سياسة الخصوصية قبل تفعيل هذه الميزات.",
                 "Core editing and project storage run on this device. Some AI features may send prompts, narration text or images to the external providers you choose. Review the privacy policy before using those features."
-            ), color = Muted, style = MaterialTheme.typography.bodySmall)
+            ), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Btn(Lang.t("سياسة الخصوصية والشروط", "Privacy & terms"), Modifier.fillMaxWidth()) { onOpen(Route.Legal) }
         }
         SettingsCard(Lang.t("التطبيق والمساعدة", "App & help"), Lang.t("معلومات الإصدار والدعم", "Version information and support")) {
             Text(ltr("MONTAGE STUDIO  ${AppInfo.versionName(ctx)} (${AppInfo.versionCode(ctx)})"),
-                color = OnDark, style = MaterialTheme.typography.titleSmall)
-            Text("Kotlin · Jetpack Compose · Media3", color = Muted, style = MaterialTheme.typography.labelSmall)
+                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+            Text("Kotlin · Jetpack Compose · Media3", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             Btn(Lang.t("عن التطبيق", "About"), Modifier.fillMaxWidth()) { onOpen(Route.About) }
             Btn(Lang.t("الدعم والمطور", "Support & developer"), Modifier.fillMaxWidth()) { onOpen(Route.Support) }
             Btn(Lang.t("الأسئلة المتكررة", "Frequently asked questions"), Modifier.fillMaxWidth()) { onOpen(Route.Faq) }
@@ -91,8 +91,8 @@ private fun SettingsCard(title: String, subtitle: String, content: @Composable (
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = OnDark, style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, color = Muted, style = MaterialTheme.typography.labelSmall)
+                Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
             content()
         }
