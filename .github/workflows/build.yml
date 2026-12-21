@@ -244,12 +244,13 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/build.log"
           {
-            echo "== keystore secret: ${KEYSTORE_BASE64:+present}${KEYSTORE_BASE64:-MISSING}"
-            echo "== keystore password: ${MONTAGE_KEYSTORE_PASSWORD:+present}${MONTAGE_KEYSTORE_PASSWORD:-MISSING}"
+            echo "== keystore secret present: ${KEYSTORE_BASE64:+yes}"
+            echo "== keystore password present: ${MONTAGE_KEYSTORE_PASSWORD:+yes}"
             echo "== key alias: ${MONTAGE_KEY_ALIAS:-MISSING}"
+            echo "== key password present: ${MONTAGE_KEY_PASSWORD:+yes}"
             echo "== java: $(java -version 2>&1 | head -1)"
             echo "== sdk: ${ANDROID_SDK_ROOT:-${ANDROID_HOME:-unset}}"
-            ls "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/nonexistent}}/build-tools" 2>&1 | head -5
+            ls "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/nonexistent}}/build-tools" 2>&1 | head -8
           } | tee -a "$LOG"
           if [ -z "$KEYSTORE_BASE64" ]; then echo "FATAL: MONTAGE_KEYSTORE_BASE64 is empty" | tee -a "$LOG"; exit 1; fi
           umask 077
@@ -259,21 +260,14 @@ jobs:
           set -o pipefail
           bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
 
-      - id: verify
-        name: The release APK must be signed with the production key
-        run: |
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/certs.txt"
-          cat "$RUNNER_TEMP/certs.txt" >> "$RUNNER_TEMP/build.log"
-          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "FATAL: APK is debug-signed" >> "$RUNNER_TEMP/build.log"; exit 1; fi
-
       - id: copy
         name: Copy the signed APK to the artifact branch
+        if: steps.build.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          LOG="$RUNNER_TEMP/build.log"
           VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
           OUT="montage-studio-${VN}-${VC}.apk"
@@ -287,9 +281,7 @@ jobs:
             echo "sha256=$(sha256sum "$STAGE/$OUT" | cut -d' ' -f1)"
             echo "source_ref=${GITHUB_REF_NAME}"
             echo "source_sha=${GITHUB_SHA}"
-            grep -E 'Signer #1 certificate (DN|SHA-256)' "$RUNNER_TEMP/certs.txt" || true
           } > "$STAGE/build-info.txt"
-          cp "$RUNNER_TEMP/build.log" "$STAGE/build.log" || true
           cd "$STAGE"
           git init -q -b ci/signed
           git config user.name "montage-ci"
@@ -297,6 +289,23 @@ jobs:
           git add -A
           git commit -qm "signed ${VN} (${VC}) from ${GITHUB_REF_NAME}"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci/signed
+          echo "== copied $OUT ($(stat -c%s "$STAGE/$OUT") bytes) to ci/signed" | tee -a "$LOG"
+
+      - id: verify
+        name: The release APK must be signed with the production key
+        if: steps.build.outcome == 'success'
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          APK=app/build/outputs/apk/release/app-release.apk
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          ok=0
+          for c in $(ls "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V -r); do
+            echo "== trying $c" >> "$LOG"
+            if "$c" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt" 2>>"$LOG"; then ok=1; echo "== apksigner ok: $c" >> "$LOG"; break; fi
+          done
+          if [ "$ok" -ne 1 ]; then echo "FATAL: no apksigner worked" >> "$LOG"; exit 1; fi
+          cat "$RUNNER_TEMP/certs.txt" >> "$LOG"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "FATAL: APK is debug-signed" >> "$LOG"; exit 1; fi
 
       - name: Record the log and the status of every step
         if: always()
@@ -312,8 +321,8 @@ jobs:
             echo "== setup-java: ${{ steps.jdk.outcome }}"
             echo "== setup-gradle: ${{ steps.gr.outcome }}"
             echo "== build: ${{ steps.build.outcome }}"
-            echo "== verify-signature: ${{ steps.verify.outcome }}"
             echo "== copy-to-branch: ${{ steps.copy.outcome }}"
+            echo "== verify-signature: ${{ steps.verify.outcome }}"
           } | tee -a "$LOG"
           STAGE="$RUNNER_TEMP/logstage"; mkdir -p "$STAGE"
           cp "$LOG" "$STAGE/build.log" 2>/dev/null || echo "no log captured" > "$STAGE/build.log"
