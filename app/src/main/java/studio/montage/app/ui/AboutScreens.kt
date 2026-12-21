@@ -41,10 +41,10 @@ const val SOURCE_URL = "https://github.com/elsayedabosama1-cmyk/montage-studio"
 const val RELEASES_URL = "https://github.com/elsayedabosama1-cmyk/montage-studio/releases"
 
 /**
- * Filled in once the owner publishes the policy page. While it is empty the Legal screen says so
- * instead of showing a button that opens nothing.
+ * The published policy page. If it is ever emptied again, the Legal screen says so instead of
+ * showing a button that opens nothing.
  */
-const val PRIVACY_URL = ""
+const val PRIVACY_URL = "https://elsayedabosama1-cmyk.github.io/policies/montage.html"
 
 private fun openUrl(ctx: Context, url: String): Boolean {
     if (url.isBlank()) return false
