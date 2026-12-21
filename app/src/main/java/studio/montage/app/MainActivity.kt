@@ -30,6 +30,12 @@ sealed interface Route {
     data object Settings : Route
     data object Lite : Route
     data object Diagnostics : Route
+    data object About : Route
+    data object Support : Route
+    data object Faq : Route
+    data object Legal : Route
+    data object Privacy : Route
+    data object Terms : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -45,6 +51,10 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings) { store.save(settings) }
             val vm: EditorViewModel = viewModel()
             var route by remember { mutableStateOf<Route>(Route.Home) }
+            // When the switch on the About screen is on, the update check runs once per app start.
+            LaunchedEffect(Unit) {
+                if (UpdateCheck.autoOnOpen(this@MainActivity)) UpdateCheck.check(this@MainActivity) { }
+            }
 
             if (safeMode) {
                 MontageTheme(darkTheme = true) {
@@ -84,9 +94,16 @@ class MainActivity : ComponentActivity() {
                             Route.Brand -> BrandScreen(vm, onBack = { route = Route.Home })
                             Route.Export -> ExportScreen(vm, onBack = { route = Route.Editor })
                             Route.Settings -> SettingsScreen(settings, onChange = { settings = it },
-                                onBack = { route = Route.Home }, onDiagnostics = { route = Route.Diagnostics })
+                                onBack = { route = Route.Home }, onDiagnostics = { route = Route.Diagnostics },
+                                onOpen = { route = it })
                             Route.Diagnostics -> DiagnosticsScreen(vm, onBack = { route = Route.Home })
                             Route.Lite -> LiteEditorScreen(onBack = { route = Route.Home })
+                            Route.About -> AboutScreen(onBack = { route = Route.Settings })
+                            Route.Support -> SupportScreen(onBack = { route = Route.Settings })
+                            Route.Faq -> FaqScreen(onBack = { route = Route.Settings })
+                            Route.Legal -> LegalScreen(onBack = { route = Route.Settings }, onOpen = { route = it })
+                            Route.Privacy -> PrivacyScreen(onBack = { route = Route.Legal })
+                            Route.Terms -> TermsScreen(onBack = { route = Route.Legal })
                         }
                     }
                 }

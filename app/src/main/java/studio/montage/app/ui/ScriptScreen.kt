@@ -261,6 +261,13 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             label = { Text(Lang.t("السيناريو", "Script")) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp)
         )
+        DictationRow(onText = { heard ->
+            text = DictationText.append(text, heard)
+            reviewScenes = emptyList()
+            reviewReady = false
+            approved = false
+            status = ""
+        }, label = Lang.t("🎤 إملاء السيناريو", "🎤 Dictate the script"))
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn(Lang.t("استيراد TXT", "Import TXT"), Modifier.weight(1f)) { if (!busy) picker.launch(arrayOf("text/plain")) }
             Text(ltr("${parsedScenes.size} ${Lang.t("مشهد", "scenes")} · ~${estSec}s"),
@@ -311,6 +318,9 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
                         )
+                        DictationRow(onText = { heard ->
+                            updateScene(index, scene.copy(narration = DictationText.append(scene.narration, heard), needsReview = false))
+                        }, label = Lang.t("🎤 إملاء التعليق", "🎤 Dictate narration"))
                         OutlinedTextField(
                             value = scene.prompt,
                             onValueChange = { updateScene(index, scene.copy(prompt = it, promptIsAuto = false, needsReview = false)) },

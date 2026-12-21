@@ -14,11 +14,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import studio.montage.app.Route
 import studio.montage.app.data.Settings
 
 @Composable
-fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () -> Unit, onDiagnostics: () -> Unit) {
+fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () -> Unit, onDiagnostics: () -> Unit,
+                   onOpen: (Route) -> Unit = {}) {
+    val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Btn(Lang.t("رجوع", "Back")) { onBack() }
@@ -51,8 +55,17 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onBack: () 
         Text(Lang.t("كل المشاريع والتحليل بيتم على الجهاز. لا يتم رفع أى فيديو أو صوت لأى سيرفر.",
             "All projects and analysis run on the device. No video or audio is uploaded anywhere."),
             style = MaterialTheme.typography.labelSmall, color = Muted)
-        SectionTitle(Lang.t("عن التطبيق", "About"))
-        Text("MONTAGE STUDIO 0.9.1 · Kotlin + Jetpack Compose + Media3 1.3 (Apache 2.0). ${Lang.t("بدون FFmpeg", "No FFmpeg")}",
+        SectionTitle(Lang.t("التطبيق", "The app"))
+        // The version is read from the installed package, never typed into the code.
+        Text(ltr("MONTAGE STUDIO ${AppInfo.versionName(ctx)} (${AppInfo.versionCode(ctx)})"),
+            style = MaterialTheme.typography.labelSmall, color = OnDark)
+        Text("Kotlin + Jetpack Compose + Media3 1.3 (Apache 2.0). ${Lang.t("بدون FFmpeg", "No FFmpeg")}",
             style = MaterialTheme.typography.labelSmall, color = Muted)
+        Btn(Lang.t("عن التطبيق", "About"), Modifier.fillMaxWidth(), primary = true) { onOpen(Route.About) }
+        Btn(Lang.t("الدعم والمطور", "Support and developer"), Modifier.fillMaxWidth()) { onOpen(Route.Support) }
+        Btn(Lang.t("أسئلة متكررة", "FAQ"), Modifier.fillMaxWidth()) { onOpen(Route.Faq) }
+        Btn(Lang.t("قانونى وخصوصية", "Legal and privacy"), Modifier.fillMaxWidth()) { onOpen(Route.Legal) }
+        Hint(Lang.t("الأربعة بيشرحوا التطبيق من جواه: الإصدار، فحص التحديث، الدعم، الأسئلة، والخصوصية.",
+            "These four explain the app from inside it: version, update check, support, questions and privacy."))
     }
 }
