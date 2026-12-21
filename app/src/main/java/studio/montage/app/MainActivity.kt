@@ -89,10 +89,10 @@ class MainActivity : ComponentActivity() {
                     }
                     val primaryRoutes = listOf(Route.Home, Route.Editor, Route.Script, Route.AudioStudio, Route.FastEdit, Route.Settings)
                     Scaffold(
-                        containerColor = Bg,
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
                         bottomBar = {
                             if (route in primaryRoutes) {
-                                NavigationBar(containerColor = Surface1, tonalElevation = 6.dp) {
+                                NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
                                     val items = listOf(
                                         Triple(Route.Home, "⌂", Lang.t("الرئيسية", "Home")),
                                         Triple(Route.Editor, "✂", Lang.t("المحرر", "Editor")),
@@ -110,11 +110,11 @@ class MainActivity : ComponentActivity() {
                                             icon = { Text(glyph, style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                                             label = { Text(label, maxLines = 1, style = androidx.compose.material3.MaterialTheme.typography.labelSmall) },
                                             colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = Accent,
-                                                selectedTextColor = Accent,
-                                                indicatorColor = Surface2,
-                                                unselectedIconColor = Muted,
-                                                unselectedTextColor = Muted
+                                                selectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                                selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                                indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                                                unselectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                                unselectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         )
                                     }
