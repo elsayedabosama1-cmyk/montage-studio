@@ -38,9 +38,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The real repository and its releases page. Both are public, so they open on any phone. */
-const val SOURCE_URL = "https://github.com/elsayedabosama1-cmyk/montage-studio"
-const val RELEASES_URL = "https://github.com/elsayedabosama1-cmyk/montage-studio/releases"
+/** The public releases page. It opens without signing in; the source repository is private. */
+const val RELEASES_URL = "https://github.com/elsayedabosama1-cmyk/apk-releases"
 
 /** The support address the owner created for the apps. No personal address, no phone number. */
 const val SUPPORT_EMAIL = "elsayed.app.support@gmail.com"
@@ -210,9 +209,6 @@ fun AboutScreen(onBack: () -> Unit) {
         SectionTitle(Lang.t("التطبيق", "The app"))
         AboutRow("⚙", Lang.t("محرك المعالجة", "Processing engine"), ltr("Media3 1.3.1"),
             onClick = null)
-        AboutRow("🐙", Lang.t("الكود المصدري", "Source code"), "GitHub", onClick = {
-            if (!openUrl(ctx, SOURCE_URL)) linkFailed = true
-        })
         AboutRow("⬇", Lang.t("صفحة الإصدارات", "Releases"), "GitHub", onClick = {
             if (!openUrl(ctx, RELEASES_URL)) linkFailed = true
         })

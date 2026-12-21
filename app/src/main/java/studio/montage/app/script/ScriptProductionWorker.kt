@@ -11,7 +11,9 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import org.json.JSONObject
+import studio.montage.app.data.ConsentStore
 import studio.montage.app.data.ProjectStore
+import studio.montage.app.data.Providers
 import studio.montage.app.model.Aspect
 import java.io.File
 
@@ -45,6 +47,26 @@ class ScriptProductionWorker(context: Context, params: WorkerParameters) : Corou
             if (scenes.none { it.narration.isNotBlank() }) return Result.failure(workDataOf("error" to "No narration"))
             val aspect = runCatching { Aspect.valueOf(request.optString("aspect", Aspect.R9x16.name)) }.getOrDefault(Aspect.R9x16)
             val voice = runCatching { VoiceChoice.valueOf(request.optString("voice", VoiceChoice.EDGE_SHAKIR.name)) }.getOrDefault(VoiceChoice.EDGE_SHAKIR)
+            // Consent is asked for before the job is queued, but WorkManager can restart a worker later,
+            // and consent can be revoked in between. Check again here, before any provider is contacted.
+            val needed = buildList {
+                when (voice) {
+                    VoiceChoice.EDGE_SHAKIR, VoiceChoice.EDGE_SALMA -> add(Providers.EDGE_VOICE)
+                    VoiceChoice.AZURE_SHAKIR, VoiceChoice.AZURE_SALMA -> add(Providers.AZURE_VOICE)
+                    VoiceChoice.PHONE -> Unit
+                }
+                if (request.optBoolean("aiImages")) {
+                    add(Providers.CLOUDFLARE_IMAGES)
+                    add(Providers.POLLINATIONS_IMAGES)
+                    add(Providers.MYMEMORY_TRANSLATE)
+                }
+                if (request.optBoolean("aiVideo")) add(Providers.REPLICATE_VIDEO)
+            }
+            val missing = ConsentStore(applicationContext).missing(needed)
+            if (missing.isNotEmpty()) {
+                return Result.failure(workDataOf("error" to
+                    "الموافقة على الخدمات الخارجية اتلغت، فالإنتاج وقف قبل أي إرسال. افتح الاستوديو ووافق من جديد."))
+            }
             var progressIndex = 0
             val project = ScriptProduction.generate(
                 ctx = applicationContext,
