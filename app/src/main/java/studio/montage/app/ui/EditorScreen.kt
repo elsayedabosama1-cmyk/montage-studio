@@ -77,7 +77,10 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit, 
         }
 
         // ---------- preview ----------
-        Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 130.dp)) { Preview(vm, Modifier.fillMaxSize()) }
+        // Keep preview responsive but reserve more vertical room for the editing workspace.
+        Box(Modifier.fillMaxWidth().weight(0.72f).heightIn(min = 120.dp)) {
+            Preview(vm, Modifier.fillMaxSize())
+        }
 
         // ---------- transport ----------
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +152,9 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onExport: () -> Unit, 
         }
 
         // ---------- panel ----------
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        // The active tool panel owns the remaining flexible height; its content
+        // panels already provide vertical scrolling, while the timeline stays horizontal.
+        Box(Modifier.fillMaxWidth().weight(1.28f)) {
             when (tab) {
                 0 -> MediaPanel(vm,
                     onAddMedia = { mediaPicker.launch(arrayOf("video/*", "image/*")) },
