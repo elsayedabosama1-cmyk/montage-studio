@@ -178,7 +178,7 @@ class BrandStore(ctx: Context) {
         val target = f
         var temp: File? = null
         return try {
-            val tempPath = Files.createTempFile(dir.toPath(), ".\${target.name}-", ".tmp")
+            val tempPath = Files.createTempFile(dir.toPath(), ".${target.name}-", ".tmp")
             temp = tempPath.toFile()
             FileOutputStream(temp).use { stream ->
                 stream.write(b.toJson().toString().toByteArray(Charsets.UTF_8))
