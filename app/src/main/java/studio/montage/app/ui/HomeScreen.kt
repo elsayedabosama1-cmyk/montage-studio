@@ -79,7 +79,7 @@ fun HomeScreen(
                             Text(Lang.t("مساحة الإبداع", "YOUR CREATIVE SPACE"), color = Color(0xFFFFC3B8), style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.weight(1f))
-                        Text("✦  AI", color = MaterialTheme.colorScheme.primary2, style = MaterialTheme.typography.labelLarge)
+                        Text("✦  AI", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
                     }
                     Text(Lang.t("حوّل فكرتك إلى فيديو يستحق المشاهدة", "Turn your idea into a video worth watching"),
                         style = MaterialTheme.typography.headlineMedium, color = Color.White)
