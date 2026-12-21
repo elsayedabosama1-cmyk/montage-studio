@@ -205,7 +205,7 @@ jobs:
 
   # بناء فرع إصلاح: بيشتغل آليًا على أي فرع fix/**، وبينسخ الـAPK الموقّع
   # على فرع ci/signed جوه نفس المستودع (مش release، ومفيش أي نشر).
-  # ولو فشل، بينسخ اللوج الكامل على فرع ci/logs عشان نقدر نقراه.
+  # وفي كل تشغيل بيحط اللوج + حالة كل خطوة على فرع ci/logs.
   artifact:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
     runs-on: ubuntu-latest
@@ -218,19 +218,24 @@ jobs:
             echo "== start $(date -u +%FT%TZ)"
             echo "ref=${GITHUB_REF_NAME} sha=${GITHUB_SHA} event=${GITHUB_EVENT_NAME}"
             echo "runner image: ${ImageOS:-?} ${ImageVersion:-?}"
-            echo "java: $(java -version 2>&1 | head -1)"
             echo "sdk root: ${ANDROID_SDK_ROOT:-${ANDROID_HOME:-unset}}"
-            echo "workspace: ${GITHUB_WORKSPACE:-?}"
+            echo "wrapper jar sha256: $(sha256sum gradle/wrapper/gradle-wrapper.jar 2>/dev/null || echo none)"
+            echo "distributionUrl: $(grep distributionUrl gradle/wrapper/gradle-wrapper.properties 2>/dev/null || echo none)"
+            echo "gradle.properties: $(grep jvmargs gradle.properties 2>/dev/null)"
           } > "$RUNNER_TEMP/build.log"
 
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - id: co
+        uses: actions/checkout@v5
+      - id: jdk
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - id: gr
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Tests and signed release APK (everything logged)
+      - id: build
+        name: Tests and signed release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
           MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
@@ -242,11 +247,9 @@ jobs:
             echo "== keystore secret: ${KEYSTORE_BASE64:+present}${KEYSTORE_BASE64:-MISSING}"
             echo "== keystore password: ${MONTAGE_KEYSTORE_PASSWORD:+present}${MONTAGE_KEYSTORE_PASSWORD:-MISSING}"
             echo "== key alias: ${MONTAGE_KEY_ALIAS:-MISSING}"
-            echo "== key password: ${MONTAGE_KEY_PASSWORD:+present}${MONTAGE_KEY_PASSWORD:-MISSING}"
             echo "== java: $(java -version 2>&1 | head -1)"
             echo "== sdk: ${ANDROID_SDK_ROOT:-${ANDROID_HOME:-unset}}"
             ls "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/nonexistent}}/build-tools" 2>&1 | head -5
-            echo "== gradle.properties: $(grep jvmargs gradle.properties)"
           } | tee -a "$LOG"
           if [ -z "$KEYSTORE_BASE64" ]; then echo "FATAL: MONTAGE_KEYSTORE_BASE64 is empty" | tee -a "$LOG"; exit 1; fi
           umask 077
@@ -256,31 +259,17 @@ jobs:
           set -o pipefail
           bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
 
-      - name: Publish the build log when the build fails
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          STAGE="$RUNNER_TEMP/logstage"; mkdir -p "$STAGE"
-          if [ -f "$RUNNER_TEMP/build.log" ]; then cp "$RUNNER_TEMP/build.log" "$STAGE/build.log"; else echo "no log captured" > "$STAGE/build.log"; fi
-          echo "ref=${GITHUB_REF_NAME} sha=${GITHUB_SHA}" > "$STAGE/who.txt"
-          cd "$STAGE"
-          git init -q -b ci/logs
-          git config user.name "montage-ci"
-          git config user.email "montage-ci@users.noreply.github.com"
-          git add -A
-          git commit -qm "build log for ${GITHUB_REF_NAME} ${GITHUB_SHA}"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci/logs
-
-      - name: The release APK must be signed with the production key
+      - id: verify
+        name: The release APK must be signed with the production key
         run: |
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee -a "$RUNNER_TEMP/build.log" | tee "$RUNNER_TEMP/certs.txt"
-          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "::error::APK is debug-signed"; exit 1; fi
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/certs.txt"
+          cat "$RUNNER_TEMP/certs.txt" >> "$RUNNER_TEMP/build.log"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then echo "FATAL: APK is debug-signed" >> "$RUNNER_TEMP/build.log"; exit 1; fi
 
-      - name: Copy the signed APK to the artifact branch
+      - id: copy
+        name: Copy the signed APK to the artifact branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -308,3 +297,31 @@ jobs:
           git add -A
           git commit -qm "signed ${VN} (${VC}) from ${GITHUB_REF_NAME}"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci/signed
+
+      - name: Record the log and the status of every step
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/build.log"
+          {
+            echo ""
+            echo "== job status: ${{ job.status }}"
+            echo "== checkout: ${{ steps.co.outcome }}"
+            echo "== setup-java: ${{ steps.jdk.outcome }}"
+            echo "== setup-gradle: ${{ steps.gr.outcome }}"
+            echo "== build: ${{ steps.build.outcome }}"
+            echo "== verify-signature: ${{ steps.verify.outcome }}"
+            echo "== copy-to-branch: ${{ steps.copy.outcome }}"
+          } | tee -a "$LOG"
+          STAGE="$RUNNER_TEMP/logstage"; mkdir -p "$STAGE"
+          cp "$LOG" "$STAGE/build.log" 2>/dev/null || echo "no log captured" > "$STAGE/build.log"
+          echo "ref=${GITHUB_REF_NAME} sha=${GITHUB_SHA} status=${{ job.status }}" > "$STAGE/who.txt"
+          cd "$STAGE"
+          git init -q -b ci/logs
+          git config user.name "montage-ci"
+          git config user.email "montage-ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "log for ${GITHUB_REF_NAME} ${GITHUB_SHA} (${{ job.status }})"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci/logs
