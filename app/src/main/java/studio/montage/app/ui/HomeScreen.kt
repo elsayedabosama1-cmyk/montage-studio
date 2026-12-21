@@ -51,7 +51,7 @@ fun HomeScreen(
     var askName by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Bg),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -61,8 +61,8 @@ fun HomeScreen(
                     Text("M", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                    Text("MONTAGE STUDIO", style = MaterialTheme.typography.titleMedium, color = OnDark, fontWeight = FontWeight.ExtraBold)
-                    Text(Lang.t("استوديو صناعة الفيديو", "VIDEO CREATION STUDIO"), style = MaterialTheme.typography.labelSmall, color = Muted)
+                    Text("MONTAGE STUDIO", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
+                    Text(Lang.t("استوديو صناعة الفيديو", "VIDEO CREATION STUDIO"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 GlyphButton("◈", Lang.t("الهوية", "Brand")) { onBrand() }
                 GlyphButton("⚙", Lang.t("الإعدادات", "Settings")) { onSettings() }
@@ -77,7 +77,7 @@ fun HomeScreen(
                             Text(Lang.t("مساحة الإبداع", "YOUR CREATIVE SPACE"), color = Color(0xFFFFC3B8), style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.weight(1f))
-                        Text("✦  AI", color = Accent2, style = MaterialTheme.typography.labelLarge)
+                        Text("✦  AI", color = MaterialTheme.colorScheme.primary2, style = MaterialTheme.typography.labelLarge)
                     }
                     Text(Lang.t("حوّل فكرتك إلى فيديو يستحق المشاهدة", "Turn your idea into a video worth watching"),
                         style = MaterialTheme.typography.headlineMedium, color = Color.White)
@@ -126,7 +126,7 @@ fun HomeScreen(
         }
         if (vm.projects.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(20.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("▧", color = Accent, style = MaterialTheme.typography.headlineLarge)
                         Text(Lang.t("لسه مفيش مشاريع", "No projects yet"), color = OnDark, style = MaterialTheme.typography.titleMedium)
@@ -185,7 +185,7 @@ private fun ProjectCard(project: Project, vm: EditorViewModel, onOpen: () -> Uni
         colors = CardDefaults.cardColors(containerColor = Surface1)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).background(Surface2, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                     Text("▶", color = Accent, style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
