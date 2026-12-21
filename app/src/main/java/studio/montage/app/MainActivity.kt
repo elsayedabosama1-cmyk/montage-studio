@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings) { store.save(settings) }
             val vm: EditorViewModel = viewModel()
             var route by remember { mutableStateOf<Route>(Route.Home) }
+            var editorStartTab by remember { mutableStateOf(0) }
             LaunchedEffect(Unit) {
                 if (UpdateCheck.autoOnOpen(this@MainActivity)) UpdateCheck.check(this@MainActivity) { }
             }
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
                                             selected = route == destination,
                                             onClick = {
                                                 if (route == Route.Editor) { vm.saveNow(); vm.refreshProjects() }
+                                                if (destination == Route.Editor) editorStartTab = 0
                                                 if (destination == Route.Editor && vm.project.main.clips.isEmpty()) {
                                                     val recent = vm.projects.firstOrNull()
                                                     if (recent != null) vm.load(recent) else vm.newProject(Lang.t("مشروع جديد", "New project"))
@@ -138,6 +140,7 @@ class MainActivity : ComponentActivity() {
                                     onSettings = { route = Route.Settings },
                                     onDiagnostics = { route = Route.Diagnostics })
                                 Route.Editor -> EditorScreen(vm,
+                                    initialTab = editorStartTab,
                                     onBack = { vm.saveNow(); vm.refreshProjects(); route = Route.Home },
                                     onExport = { route = Route.Export })
                                 Route.FastEdit -> FastEditScreen(vm,
@@ -149,7 +152,7 @@ class MainActivity : ComponentActivity() {
                                 Route.AudioStudio -> AudioStudioScreen(
                                     vm,
                                     onBack = { route = Route.Home },
-                                    onOpenEditor = { route = Route.Editor },
+                                    onOpenEditor = { editorStartTab = 4; route = Route.Editor },
                                     onOpenAi = { route = Route.Script }
                                 )
                                 Route.Brand -> BrandScreen(vm, onBack = { route = Route.Home })
