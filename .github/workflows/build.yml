@@ -11,8 +11,9 @@ on:
         default: 'no'
         type: string
 
+# أقل صلاحية ممكنة: القراءة للكل، والكتابة على الـjobs اللي بتدفع بس.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: montage-studio-${{ github.ref }}
@@ -77,6 +78,8 @@ jobs:
   # النشر الإنتاجي: job منفصل، مستحيل يشتغل لوحده.
   # لازم: تشغيل يدوي (workflow_dispatch) + فرع master + كتابة yes في خانة publish.
   publish:
+    permissions:
+      contents: write
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish == 'yes'
     runs-on: ubuntu-latest
@@ -151,6 +154,8 @@ jobs:
 
   # بناء فرع للتجربة اليدوية: تشغيل يدوي + yes، ومن غير master.
   handoff:
+    permissions:
+      contents: write
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && inputs.publish == 'yes'
     runs-on: ubuntu-latest
@@ -207,6 +212,8 @@ jobs:
   # على فرع ci/signed جوه نفس المستودع (مش release، ومفيش أي نشر).
   # ولو الفروع مش راضية تستقبل، بيرفع الملف على ci/logs كخطة بديلة.
   artifact:
+    permissions:
+      contents: write
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -234,17 +241,28 @@ jobs:
       - id: gr
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore the release keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          echo "== keystore secret present: ${KEYSTORE_BASE64:+yes}" | tee -a "$LOG"
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "FATAL: MONTAGE_KEYSTORE_BASE64 is empty" | tee -a "$LOG"; exit 1; fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
+          ls -l "$RUNNER_TEMP/montage-release.jks" | tee -a "$LOG"
+          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
+
       - id: build
         name: Tests and signed release APK
         env:
-          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
           MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
           MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
           MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
         run: |
           LOG="$RUNNER_TEMP/build.log"
           {
-            echo "== keystore secret present: ${KEYSTORE_BASE64:+yes}"
+            echo "== keystore path set: ${MONTAGE_KEYSTORE_PATH:+yes}"
             echo "== keystore password present: ${MONTAGE_KEYSTORE_PASSWORD:+yes}"
             echo "== key alias: ${MONTAGE_KEY_ALIAS:-MISSING}"
             echo "== key password present: ${MONTAGE_KEY_PASSWORD:+yes}"
@@ -252,12 +270,6 @@ jobs:
             echo "== sdk: ${ANDROID_SDK_ROOT:-${ANDROID_HOME:-unset}}"
             ls "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/nonexistent}}/build-tools" 2>&1 | head -8
           } | tee -a "$LOG"
-          if [ -z "$KEYSTORE_BASE64" ]; then echo "FATAL: MONTAGE_KEYSTORE_BASE64 is empty" | tee -a "$LOG"; exit 1; fi
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
-          ls -l "$RUNNER_TEMP/montage-release.jks" | tee -a "$LOG"
-          export MONTAGE_KEYSTORE_PATH="$RUNNER_TEMP/montage-release.jks"
-          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
           set -o pipefail
           bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
 
@@ -300,11 +312,14 @@ jobs:
           HDR="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           REMOTE="https://github.com/${GITHUB_REPOSITORY}.git"
           SAFE=${GITHUB_REF_NAME//\//-}
-          if git -c http.extraheader="$HDR" push --force "$REMOTE" HEAD:refs/heads/ci/signed-$SAFE; then
-            echo "== copied $OUT to ci/signed-$SAFE"
+          DEST="refs/heads/ci/signed-$SAFE"
+          if git -c http.extraheader="$HDR" push "$REMOTE" "HEAD:$DEST"; then
+            echo "== copied $OUT to $DEST (normal push)"
+          elif git -c http.extraheader="$HDR" push --force "$REMOTE" "HEAD:$DEST"; then
+            echo "== copied $OUT to $DEST (had to overwrite the branch)"
           else
-            echo "== push to ci/signed FAILED, falling back to ci/logs"
-            git -c http.extraheader="$HDR" push --force "$REMOTE" HEAD:refs/heads/ci/logs
+            echo "== push to $DEST FAILED, falling back to ci/logs"
+            git -c http.extraheader="$HDR" push "$REMOTE" "HEAD:refs/heads/ci/logs" || git -c http.extraheader="$HDR" push --force "$REMOTE" "HEAD:refs/heads/ci/logs"
             echo "== copied $OUT to ci/logs (fallback)"
           fi
 
