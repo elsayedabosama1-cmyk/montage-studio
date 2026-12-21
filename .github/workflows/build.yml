@@ -122,3 +122,80 @@ jobs:
               gh release delete-asset montage-apk "$a" --yes
             fi
           done
+
+  # بناء فرع للتجربة اليدوية: تشغيل يدوي + كتابة yes، ومن غير master.
+  # التوقيع هنا فقط، ومش بيشتغل على أي دفع تلقائي.
+  handoff:
+    environment: release-signing
+    permissions:
+      contents: write
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && inputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_CERT_SHA256: '71:7B:CD:CE:DA:84:82:2C:33:B5:92:7F:6D:FB:09:E3:5A:EE:9E:B3:BD:9B:D4:7F:0D:C3:62:E5:81:C9:20:80'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore production keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in the release-signing environment."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
+          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        env:
+          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
+          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
+          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
+        run: bash ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify the APK is signed with the production key
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::APK is debug-signed"
+            exit 1
+          fi
+          if ! grep -qF "$EXPECTED_CERT_SHA256" "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::APK certificate does not match the production signing key"
+            exit 1
+          fi
+
+      - name: Publish this branch build for hand-off
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
+          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          OUT="montage-branch-${VN}-${VC}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          echo "Branch build: $OUT ($(stat -c%s "$OUT") bytes)"
+          if gh release view ci-branch-signed >/dev/null 2>&1; then
+            gh release view ci-branch-signed --json assets --jq '.assets[].name' | while read -r a; do
+              if [ -n "$a" ]; then gh release delete-asset ci-branch-signed "$a" --yes; fi
+            done
+          else
+            gh release create ci-branch-signed \
+              --title "Signed branch build (hand-off)" \
+              --notes "Signed release APK built from a branch for the owner to install and test. Not a store release." \
+              --prerelease
+          fi
+          gh release upload ci-branch-signed "$OUT"
