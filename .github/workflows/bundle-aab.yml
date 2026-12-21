@@ -1,0 +1,90 @@
+name: build-aab
+
+# يبني ملف AAB (Android App Bundle) لمتجر جوجل بلاي بعد ما بناء الـAPK الموقّع ينجح،
+# ويحطه في إصدار مستقل اسمه montage-aab.
+#
+# ليه إصدار مستقل؟ لأن workflow الـAPK بيمسح كل مرفقات إصدار montage-apk في كل بناء
+# (ملف واحد بس مسموح هناك)، فأي AAB يتحط هناك هيتمسح في البناء اللي بعده.
+# مفيش أي تعديل على بناء الـAPK ولا على إصداره.
+
+on:
+  workflow_run:
+    workflows: ["build-apk"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: montage-aab
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore the release keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONTAGE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::MONTAGE_KEYSTORE_BASE64 is not set in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/montage-release.jks"
+          echo "MONTAGE_KEYSTORE_PATH=$RUNNER_TEMP/montage-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed bundle
+        env:
+          MONTAGE_KEYSTORE_PASSWORD: ${{ secrets.MONTAGE_KEYSTORE_PASSWORD }}
+          MONTAGE_KEY_ALIAS: ${{ secrets.MONTAGE_KEY_ALIAS }}
+          MONTAGE_KEY_PASSWORD: ${{ secrets.MONTAGE_KEY_PASSWORD }}
+        run: bash ./gradlew :app:bundleRelease --no-daemon
+
+      - name: Name the bundle after the version it came from
+        id: name
+        run: |
+          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
+          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
+          OUT="montage-studio-${VN}-${VC}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$OUT"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+          echo "Built $OUT ($(stat -c%s "$OUT") bytes)"
+
+      - name: The bundle must be signed
+        run: |
+          if unzip -l "${{ steps.name.outputs.file }}" | grep -qE 'META-INF/[^ ]+\.(RSA|EC|DSA)'; then
+            echo "bundle is signed"
+          else
+            echo "::error::AAB has no signature block"
+            exit 1
+          fi
+
+      - name: Publish the bundle to its own release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OUT="${{ steps.name.outputs.file }}"
+          if ! gh release view montage-aab >/dev/null 2>&1; then
+            gh release create montage-aab --title "Montage Studio (AAB)" \
+              --notes "ملف AAB لمتجر جوجل بلاي. مش للتركيب المباشر على الموبايل." --prerelease
+          fi
+          # ملف واحد بس في الإصدار: بنشيل القديم قبل ما نرفع الجديد.
+          gh release view montage-aab --json assets --jq '.assets[].name' | while read -r a; do
+            if [ -n "$a" ]; then gh release delete-asset montage-aab "$a" --yes; fi
+          done
+          gh release upload montage-aab "$OUT"
