@@ -70,6 +70,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ids the user deleted in this session; they must never be written back by autosave. */
     private val deletedIds = HashSet<String>()
+    /** Serializes persistence with deletion so a late retry can never recreate a deleted project. */
+    private val persistenceLock = Any()
 
     fun load(p: Project) {
         hist.reset(p); project = hist.current; isSaved = true; syncFlags()
@@ -82,7 +84,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveNow(): Boolean {
         val snapshot = project
-        val saved = store.save(snapshot)
+        val saved = synchronized(persistenceLock) {
+            if (snapshot.id in deletedIds) null else store.save(snapshot)
+        }
+        if (saved == null) return false
         if (saved) {
             if (project == snapshot) isSaved = true
             refreshProjects()
@@ -98,7 +103,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             val snapshot = project
-            val saved = withContext(Dispatchers.IO) { store.save(snapshot) }
+            val saved = withContext(Dispatchers.IO) {
+                synchronized(persistenceLock) {
+                    if (snapshot.id in deletedIds) null else store.save(snapshot)
+                }
+            } ?: return@launch
             if (saved) {
                 if (project == snapshot) isSaved = true
                 projects = withContext(Dispatchers.IO) { store.list() }
@@ -110,9 +119,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteProject(id: String) {
-        deletedIds += id
-        store.delete(id)
-        if (project.id == id) { hist.reset(Project()); project = hist.current; syncFlags() }
+        if (project.id == id) saveJob?.cancel()
+        synchronized(persistenceLock) {
+            deletedIds += id
+            store.delete(id)
+        }
+        if (project.id == id) { hist.reset(Project()); project = hist.current; isSaved = true; syncFlags() }
         refreshProjects()
     }
 
@@ -159,9 +171,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             // Writing the JSON and re-reading the project folder both touch the disk: keep them off the UI thread.
             val snapshot = project
             val result = withContext(Dispatchers.IO) {
-                val saved = store.save(snapshot)
-                saved to if (saved) store.list() else null
-            }
+                synchronized(persistenceLock) {
+                    if (snapshot.id in deletedIds) null else {
+                        val saved = store.save(snapshot)
+                        saved to if (saved) store.list() else null
+                    }
+                }
+            } ?: return@launch
             if (result.first) {
                 if (project == snapshot) isSaved = true
                 projects = result.second ?: projects
@@ -880,11 +896,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         saveJob?.cancel()
-        if (project.id !in deletedIds) {
-            val saved = store.save(project)
-            if (!saved) {
+        synchronized(persistenceLock) {
+            if (project.id !in deletedIds) {
+                val saved = store.save(project)
+                if (!saved) {
                 isSaved = false
-                android.util.Log.e("EditorViewModel", "Final project save failed during ViewModel cleanup; the project remains unsaved.")
+                    android.util.Log.e("EditorViewModel", "Final project save failed during ViewModel cleanup; the project remains unsaved.")
+                }
             }
         }
         super.onCleared()
