@@ -88,8 +88,11 @@ jobs:
             echo "::error::APK is debug-signed"
             exit 1
           fi
-          if ! grep -qF "$EXPECTED_CERT_SHA256" "$RUNNER_TEMP/certs.txt"; then
-            echo "::error::APK certificate does not match the production signing key"
+          # apksigner prints the digest as lowercase hex without colons; normalise both sides.
+          DIGEST=$(grep -oiE 'certificate SHA-256 digest: *[0-9a-f]+' "$RUNNER_TEMP/certs.txt" | head -1 | grep -oiE '[0-9a-f]{64}' | tr 'A-F' 'a-f')
+          EXPECTED=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$DIGEST" ] || [ "$DIGEST" != "$EXPECTED" ]; then
+            echo "::error::APK certificate does not match the production signing key (got: ${DIGEST:-none})"
             exit 1
           fi
 
@@ -174,8 +177,11 @@ jobs:
             echo "::error::APK is debug-signed"
             exit 1
           fi
-          if ! grep -qF "$EXPECTED_CERT_SHA256" "$RUNNER_TEMP/certs.txt"; then
-            echo "::error::APK certificate does not match the production signing key"
+          # apksigner prints the digest as lowercase hex without colons; normalise both sides.
+          DIGEST=$(grep -oiE 'certificate SHA-256 digest: *[0-9a-f]+' "$RUNNER_TEMP/certs.txt" | head -1 | grep -oiE '[0-9a-f]{64}' | tr 'A-F' 'a-f')
+          EXPECTED=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$DIGEST" ] || [ "$DIGEST" != "$EXPECTED" ]; then
+            echo "::error::APK certificate does not match the production signing key (got: ${DIGEST:-none})"
             exit 1
           fi
 
