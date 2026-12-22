@@ -167,7 +167,6 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             delay(600)
-            if (project.id in deletedIds) return@launch
             // Writing the JSON and re-reading the project folder both touch the disk: keep them off the UI thread.
             val snapshot = project
             val result = withContext(Dispatchers.IO) {
@@ -900,7 +899,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             if (project.id !in deletedIds) {
                 val saved = store.save(project)
                 if (!saved) {
-                isSaved = false
+                    isSaved = false
                     android.util.Log.e("EditorViewModel", "Final project save failed during ViewModel cleanup; the project remains unsaved.")
                 }
             }
