@@ -26,6 +26,42 @@ private fun syncParentDirectory(directory: File) {
 }
 
 /**
+ * Testable atomic replacement primitive. A failed write or move leaves the previous target intact.
+ * The move callback is injectable so the failure path can be exercised by JVM unit tests.
+ */
+internal object AtomicFilePersistence {
+    fun write(
+        target: File,
+        bytes: ByteArray,
+        move: (java.nio.file.Path, java.nio.file.Path) -> Unit = { source, destination ->
+            try {
+                Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    ): Boolean {
+        val parent = target.parentFile ?: return false
+        var temp: File? = null
+        return try {
+            val tempPath = Files.createTempFile(parent.toPath(), ".${target.name}-", ".tmp")
+            temp = tempPath.toFile()
+            FileOutputStream(temp).use { stream ->
+                stream.write(bytes)
+                stream.fd.sync()
+            }
+            move(tempPath, target.toPath())
+            syncParentDirectory(parent)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            temp?.delete()
+        }
+    }
+}
+
+/**
  * A project id becomes a file name, and an id can arrive from a backup file written by someone else.
  * So the shape is checked first, and the resolved path is checked against the projects folder second:
  * a name that looks fine but resolves outside the folder is still refused.
@@ -174,30 +210,8 @@ class BrandStore(ctx: Context) {
      * Replace the brand kit through a unique same-directory temporary file. The previous file is
      * never deleted before the move; a failed write/move therefore leaves it intact.
      */
-    @Synchronized fun save(b: BrandKit): Boolean {
-        val target = f
-        var temp: File? = null
-        return try {
-            val tempPath = Files.createTempFile(dir.toPath(), ".${target.name}-", ".tmp")
-            temp = tempPath.toFile()
-            FileOutputStream(temp).use { stream ->
-                stream.write(b.toJson().toString().toByteArray(Charsets.UTF_8))
-                stream.fd.sync()
-            }
-            try {
-                Files.move(tempPath, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: AtomicMoveNotSupportedException) {
-                // Same-directory fallback; do not remove the old file first.
-                Files.move(tempPath, target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-            syncParentDirectory(dir)
-            true
-        } catch (_: Exception) {
-            false
-        } finally {
-            temp?.delete()
-        }
-    }
+    @Synchronized fun save(b: BrandKit): Boolean =
+        AtomicFilePersistence.write(f, b.toJson().toString().toByteArray(Charsets.UTF_8))
     companion object { val PAGES = listOf("بتوقيت المحلة", "By the Way", "مرصد الاقتصادية") }
 }
 
