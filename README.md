@@ -2,11 +2,11 @@
 
 > **حالة المستودع / Repository status**
 >
-> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.12.0 (versionCode 12)**. `master` is the canonical branch; `main` is synchronized with it.
+> This repository began from the `MontageStudio-0.9.2-source.zip` archive on 8 December 2026. The current Gradle source is **0.12.0 (versionCode 12)**. `fix/0.24.1` is the canonical branch (the repository default); `main` is synchronized with it.
 >
 > - Package: `studio.montage.app`; minSdk 26, targetSdk 34.
 > - The production signing key `montage-release.jks` and `keystore.properties` are intentionally kept outside Git. A signed production build requires the owner's private backup.
-> - CI on `master` runs unit tests and builds the Debug APK. The latest test APK is kept in the private prerelease `ci-debug-latest`, because the GitHub Actions artifact-storage quota is exhausted.
+> - CI on `fix/0.24.1` runs unit tests and builds the Debug APK. The latest test APK is kept in the private prerelease `ci-debug-latest`, because the GitHub Actions artifact-storage quota is exhausted.
 > - The Debug APK uses package `studio.montage.app.debug`; it is a test build, not the signed production APK.
 > - The app has **not** been tested on a physical device or emulator. See `TEST-REPORT.md`.
 > - Deferred features and their reasons are listed below.
