@@ -84,4 +84,7 @@
 
 ## التواصل
 
-https://github.com/elsayedabosama1-cmyk/montage-studio/issues
+- البريد المخصص للدعم واستفسارات الخصوصية: elsayed.app.support@gmail.com
+- صفحة سياسة الخصوصية العامة: https://elsayedabosama1-cmyk.github.io/policies/montage.html
+
+عند الإبلاغ عن مشكلة، اذكر إصدار التطبيق وإصدار Android. لا ترسل مفاتيح الخدمات أو ملفات المشاريع أو أي بيانات شخصية.

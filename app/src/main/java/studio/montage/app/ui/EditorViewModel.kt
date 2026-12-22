@@ -51,6 +51,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var exportPath by mutableStateOf<String?>(null)
     var exportError by mutableStateOf<String?>(null)
     var isPlaying by mutableStateOf(false); private set
+    /** True only after the latest in-memory project snapshot has been persisted successfully. */
+    var isSaved by mutableStateOf(true); private set
 
     val player: ExoPlayer by lazy { ExoPlayer.Builder(app).build().apply { playWhenReady = false } }
 
@@ -68,9 +70,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ids the user deleted in this session; they must never be written back by autosave. */
     private val deletedIds = HashSet<String>()
+    /** Serializes persistence with deletion so a late retry can never recreate a deleted project. */
+    private val persistenceLock = Any()
 
     fun load(p: Project) {
-        hist.reset(p); project = hist.current; syncFlags()
+        hist.reset(p); project = hist.current; isSaved = true; syncFlags()
         playheadMs = 0; selectedClipId = null; selectedTextId = null; analysis = null; findings = emptyList()
         // opening a project is not an edit: it is not written until something actually changes
         refreshPreview(); refreshProjects()
@@ -78,12 +82,49 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newProject(name: String, aspect: Aspect = Aspect.R9x16) = load(withAutoWatermark(Project(name = name.ifBlank { "Untitled" }, aspect = aspect)))
 
-    fun saveNow() { store.save(project); refreshProjects() }
+    fun saveNow(): Boolean {
+        val snapshot = project
+        val saved = synchronized(persistenceLock) {
+            if (snapshot.id in deletedIds) null else store.save(snapshot)
+        }
+        if (saved == null) return false
+        if (saved) {
+            if (project == snapshot) isSaved = true
+            refreshProjects()
+        } else {
+            isSaved = false
+            message = Lang.t("فشل حفظ المشروع على الجهاز. حاول الحفظ مرة أخرى.", "Project save failed. Please retry.")
+        }
+        return saved
+    }
+
+    /** Explicit retry entry point for save-failure recovery. */
+    fun retrySave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            val snapshot = project
+            val saved = withContext(Dispatchers.IO) {
+                synchronized(persistenceLock) {
+                    if (snapshot.id in deletedIds) null else store.save(snapshot)
+                }
+            } ?: return@launch
+            if (saved) {
+                if (project == snapshot) isSaved = true
+                projects = withContext(Dispatchers.IO) { store.list() }
+            } else {
+                isSaved = false
+                message = Lang.t("فشلت إعادة المحاولة. المشروع ما زال غير محفوظ.", "Retry failed. The project is still unsaved.")
+            }
+        }
+    }
 
     fun deleteProject(id: String) {
-        deletedIds += id
-        store.delete(id)
-        if (project.id == id) { hist.reset(Project()); project = hist.current; syncFlags() }
+        if (project.id == id) saveJob?.cancel()
+        synchronized(persistenceLock) {
+            deletedIds += id
+            store.delete(id)
+        }
+        if (project.id == id) { hist.reset(Project()); project = hist.current; isSaved = true; syncFlags() }
         refreshProjects()
     }
 
@@ -108,6 +149,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Live edit for sliders: updates the view without pushing an undo step, and shows the colour change immediately. */
     fun updateLive(next: Project) {
         project = next
+        isSaved = false
         // Volume is safe to change while playing. Colour is not: re-configuring the video pipeline on
         // every drag frame is what made the colour sliders look dead, so it is applied once on release.
         applyPlayback()
@@ -120,19 +162,28 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun syncFlags() { canUndo = hist.canUndo; canRedo = hist.canRedo }
-    private fun afterChange() { refreshPreview(); scheduleSave() }
+    private fun afterChange() { isSaved = false; refreshPreview(); scheduleSave() }
     private fun scheduleSave() {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             delay(600)
-            if (project.id in deletedIds) return@launch
             // Writing the JSON and re-reading the project folder both touch the disk: keep them off the UI thread.
             val snapshot = project
-            val fresh = withContext(Dispatchers.IO) {
-                store.save(snapshot)
-                store.list()
+            val result = withContext(Dispatchers.IO) {
+                synchronized(persistenceLock) {
+                    if (snapshot.id in deletedIds) null else {
+                        val saved = store.save(snapshot)
+                        saved to if (saved) store.list() else null
+                    }
+                }
+            } ?: return@launch
+            if (result.first) {
+                if (project == snapshot) isSaved = true
+                projects = result.second ?: projects
+            } else {
+                isSaved = false
+                message = Lang.t("فشل الحفظ التلقائي. التعديلات ما زالت غير محفوظة؛ حاول مرة أخرى.", "Autosave failed. Your edits are still unsaved; please retry.")
             }
-            projects = fresh
         }
     }
     fun undo() {
@@ -472,7 +523,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- brand ----------
-    fun updateBrand(b: BrandKit) { brand = b; brandStore.save(b) }
+    fun updateBrand(b: BrandKit) {
+        brand = b
+        if (!brandStore.save(b)) {
+            message = Lang.t("فشل حفظ الهوية البصرية. التغييرات ظاهرة مؤقتًا ولم تُحفظ؛ أعد المحاولة.", "Brand kit save failed. Changes are temporary and unsaved; please retry.")
+        }
+    }
     var brandPage by mutableStateOf(brandStore.index); private set
     fun switchBrand(i: Int) { brandStore.index = i; brandPage = brandStore.index; brand = brandStore.load() }
 
@@ -838,9 +894,17 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        super.onCleared()
         saveJob?.cancel()
-        if (project.id !in deletedIds) store.save(project)
+        synchronized(persistenceLock) {
+            if (project.id !in deletedIds) {
+                val saved = store.save(project)
+                if (!saved) {
+                    isSaved = false
+                    android.util.Log.e("EditorViewModel", "Final project save failed during ViewModel cleanup; the project remains unsaved.")
+                }
+            }
+        }
+        super.onCleared()
         try { player.release() } catch (_: Exception) {}
         try { audioPlayer.release() } catch (_: Exception) {}
     }
