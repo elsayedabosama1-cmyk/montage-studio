@@ -1,12 +1,12 @@
 name: build-apk
 on:
   push:
-    branches: [master, 'merge/**', 'fix/**']
+    branches: ['merge/**', 'fix/**']
     paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
       publish:
-        description: 'اكتب yes للنشر الإنتاجي من master فقط. غير ذلك = بناء واختبار.'
+        description: 'اكتب yes للنشر الإنتاجي من الفرع الافتراضي فقط. غير ذلك = بناء واختبار.'
         required: false
         default: 'no'
         type: string
@@ -36,14 +36,14 @@ jobs:
       - name: Unit tests and debug APK
         run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 
-  # توقيع ونشر الإنتاج: تشغيل يدوي من master + كتابة yes + environment محمي.
+  # توقيع ونشر الإنتاج: تشغيل يدوي من الفرع الافتراضي + كتابة yes + environment محمي.
   # أسرار التوقيع لا تصل إلى build job ولا إلى أي فرع fix/**.
   publish:
     environment: release-signing
     permissions:
       contents: write
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish == 'yes'
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.publish == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -102,9 +102,9 @@ jobs:
         run: |
           VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | awk '{print $3}')
-          # Prevent dispatching the stale master branch from publishing an older app build.
+          # Prevent dispatching an older branch from publishing an older app build.
           if [ -z "$VC" ] || [ "$VC" -lt 43 ]; then
-            echo "::error::Refusing to publish versionCode below 43; update master to the reviewed release source first."
+            echo "::error::Refusing to publish versionCode below 43; update the default branch to the reviewed release source first."
             exit 1
           fi
           OUT="montage-studio-${VN}-${VC}.apk"
@@ -126,14 +126,14 @@ jobs:
             fi
           done
 
-  # بناء فرع للتجربة اليدوية: تشغيل يدوي + كتابة yes، ومن غير master.
+  # بناء فرع للتجربة اليدوية: تشغيل يدوي + كتابة yes، ومن غير الفرع الافتراضي.
   # التوقيع هنا فقط، ومش بيشتغل على أي دفع تلقائي.
   handoff:
     environment: release-signing
     permissions:
       contents: write
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master' && inputs.publish == 'yes'
+    if: github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && inputs.publish == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
