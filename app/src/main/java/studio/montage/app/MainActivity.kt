@@ -92,6 +92,30 @@ class MainActivity : ComponentActivity() {
                     val primaryRoutes = listOf(Route.Home, Route.Editor, Route.Script, Route.AudioStudio, Route.FastEdit, Route.Settings)
                     Scaffold(
                         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
+                        topBar = {
+                            if (route == Route.Editor) {
+                                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
+                                    androidx.compose.foundation.layout.Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            if (vm.isSaved) Lang.t("تم حفظ المشروع", "Project saved")
+                                            else Lang.t("تعديلات غير محفوظة", "Unsaved changes"),
+                                            style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                            color = if (vm.isSaved) androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                                else androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (!vm.isSaved) {
+                                            androidx.compose.material3.TextButton(onClick = { vm.retrySave() }) {
+                                                Text(Lang.t("إعادة المحاولة", "Retry"))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         bottomBar = {
                             if (route in primaryRoutes) {
                                 NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
