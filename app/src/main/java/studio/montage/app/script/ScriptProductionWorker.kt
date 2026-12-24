@@ -79,13 +79,15 @@ class ScriptProductionWorker(context: Context, params: WorkerParameters) : Corou
                 name = request.optString("name"),
                 voice = voice,
                 cloudflareAccount = Secrets.get(applicationContext, "cf_account"),
-                cloudflareToken = Secrets.get(applicationContext, "cf_token")
+                cloudflareToken = Secrets.get(applicationContext, "cf_token"),
+                onReport = { report -> VoiceReportStore.save(applicationContext, report, true) }
             ) { message ->
                 progressIndex++
                 setProgress(workDataOf("status" to message, "progress" to progressIndex))
             }
             ProjectStore(applicationContext).save(project)
-            Result.success(workDataOf("projectId" to project.id, "projectName" to project.name))
+            Result.success(workDataOf("projectId" to project.id, "projectName" to project.name,
+                "voiceReport" to VoiceReportStore.read(applicationContext)))
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Android may stop and restart the job; the restart needs the request file.
             keepRequest = true
@@ -118,3 +120,4 @@ class ScriptProductionWorker(context: Context, params: WorkerParameters) : Corou
         private const val NOTIFICATION_ID = 5310
     }
 }
+

@@ -1,5 +1,7 @@
 package studio.montage.app.ui
 
+import studio.montage.app.ai.Srt
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -164,6 +166,31 @@ fun ExportScreen(vm: EditorViewModel, onBack: () -> Unit, defaultShortSide: Int 
                 else Lang.t("مش قادر أحفظ الملف فى الاستوديو", "Could not save the file to the gallery")
             })
         }
+        SectionTitle(Lang.t("الترجمة", "Subtitles"),
+            Lang.t("بيحوّل نصوص المشروع لملف SRT لأي مشغل أو محرر بره التطبيق.",
+                "Writes the project's texts to an SRT file for any player or editor outside the app."))
+        Btn(Lang.t("حفظ الترجمة SRT", "Save SRT subtitles"), Modifier.fillMaxWidth()) {
+            val cues = p.texts.filter { it.isCaption && it.text.isNotBlank() }
+                .sortedBy { it.startMs }
+                .map { Srt.Cue(it.startMs, it.endMs, it.text) }
+            if (cues.isEmpty()) {
+                vm.message = Lang.t("مفيش نصوص ترجمة في المشروع ده", "This project has no caption texts")
+            } else {
+                val f = File(ctx.cacheDir, (p.name.ifBlank { "subtitles" }).replace(Regex("[^\\p{L}\\p{N}_-]"), "_") + ".srt")
+                val ok = try { f.writeText(Srt.format(cues)); true } catch (e: Exception) { false }
+                if (!ok) {
+                    vm.message = Lang.t("مش قادر أكتب ملف الترجمة", "Could not write the subtitle file")
+                } else {
+                    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+                    val i = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/x-subrip"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    ctx.startActivity(Intent.createChooser(i, Lang.t("مشاركة الترجمة", "Share subtitles")))
+                }
+            }
+        }
         SectionTitle(Lang.t("استخراج الصوت", "Extract audio"),
             Lang.t("بيطلع صوت المشروع فى ملف M4A لوحده، بنفس القص والسرعة والصوت والتنقية. من غير فيديو.",
                 "Writes the project's audio to its own M4A file with the same trims, speed, volume and clean-up. No video."))
@@ -228,3 +255,4 @@ fun saveToGallery(ctx: Context, f: File): Boolean {
         false
     }
 }
+

@@ -22,6 +22,7 @@ object ScriptProduction {
         voice: VoiceChoice,
         cloudflareAccount: String,
         cloudflareToken: String,
+        onReport: (VoiceReport) -> Unit = {},
         progress: suspend (String) -> Unit
     ): Project {
         if (aiVideo && !aiImages) error("AI video requires generated scene images")
@@ -37,6 +38,8 @@ object ScriptProduction {
             val videoProvider = if (aiVideo) ReplicateVideoProvider(ctx) else null
             var fellBack = 0
             var silent = 0
+            var onlineOk = 0
+            var phoneOkCount = 0
             var imagesFailed = 0
             var videosFailed = 0
             var videosMade = 0
@@ -68,6 +71,7 @@ object ScriptProduction {
                         if (audioMs > 0) audioUri = Uri.fromFile(f).toString()
                     }
                 }
+                if (audioUri != null) { if (audioUri.endsWith(".mp3")) onlineOk++ else phoneOkCount++ }
                 if (audioUri == null) silent++
 
                 progress("مشهد ${i + 1} من ${usable.size}: الصورة")
@@ -120,6 +124,14 @@ object ScriptProduction {
             if (videosFailed > 0) notes += "فشل توليد الفيديو في $videosFailed مشهد؛ استُخدمت الصور الثابتة بدلًا منها"
             if (result.overLimit) notes += "المدة ${result.totalMs / 1000}s تتجاوز 3 دقائق"
             if (notes.isEmpty()) notes += "تم تجهيز المشروع"
+            val report = VoiceReport(
+                azure = if (voice.azure) onlineOk else 0,
+                edge = if (voice.azure) 0 else onlineOk,
+                phone = phoneOkCount,
+                silent = silent
+            )
+            notes += report.line(true)
+            onReport(report)
             progress(notes.joinToString(" • "))
             return result.project
         } finally {
@@ -127,3 +139,4 @@ object ScriptProduction {
         }
     }
 }
+

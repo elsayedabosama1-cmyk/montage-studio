@@ -283,6 +283,13 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
                 "Write a script or import a TXT file. Separate scenes with a blank line; put visual prompts after #."),
             style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(vertical = 6.dp)
         )
+        IdeaPanel(enabled = !busy) { generated ->
+            text = generated
+            reviewScenes = emptyList()
+            reviewReady = false
+            approved = false
+            status = ""
+        }
         OutlinedTextField(
             value = text,
             onValueChange = {
@@ -433,6 +440,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
             OutlinedTextField(value = azureRegion, onValueChange = { azureRegion = it; Secrets.put(ctx, "azure_region", it) }, singleLine = true,
                 enabled = !busy, label = { Text(Lang.t("المنطقة (eastus)", "Region (eastus)")) }, modifier = Modifier.fillMaxWidth())
         }
+        VoiceTestRow(voice = voice, enabled = !busy)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(Lang.t("توليد الصور بالذكاء الاصطناعي", "AI image generation"), style = MaterialTheme.typography.bodyMedium, color = OnDark)
@@ -494,6 +502,7 @@ fun ScriptScreen(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit) {
         Text(Lang.t("الإفصاح: كل مزوّد بياخد حاجة محددة. Edge وAzure بياخدوا نص التعليق، Cloudflare وPollinations وMyMemory بياخدوا وصف الصورة، وReplicate بياخد الصورة ووصفها. مش هيتبعت أي حاجة قبل موافقتك هنا وفي الإعدادات › الإفصاح والموافقات.",
             "Disclosure: each provider receives a specific thing. Edge and Azure receive the narration text; Cloudflare, Pollinations and MyMemory receive the image prompt; Replicate receives the image and its prompt. Nothing is sent before you agree here and in Settings > Disclosure and consent."),
             style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
+        LastVoiceReport(ctx)
     }
 
     if (confirmProduction) {
@@ -549,3 +558,4 @@ private const val PRODUCTION_WATCH_TIMEOUT_MS = 4 * 60 * 60 * 1_000L
 
 private fun unfinishedProduction(ctx: android.content.Context): UUID? =
     WorkManager.getInstance(ctx).getWorkInfosForUniqueWork(PRODUCTION_WORK).get().firstOrNull { !it.state.isFinished }?.id
+
